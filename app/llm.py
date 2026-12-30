@@ -26,7 +26,7 @@ def provider_meta(pid):
     return PROVIDERS[0]
 
 
-def chat(settings, messages, max_tokens=2200, timeout=120):
+def chat(settings, messages, max_tokens=8192, timeout=120):
     """调用 /chat/completions，返回 {content, usage, model}。"""
     pid = settings.get("provider") or "doubao"
     base = (settings.get("base_url") or "").strip().rstrip("/")

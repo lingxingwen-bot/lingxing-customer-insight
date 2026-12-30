@@ -25,27 +25,27 @@ NEG_WORDS = ["投诉", "垃圾", "太差", "受不了", "退费", "退款", "换
 ASK_WORDS = ["怎么", "如何", "能不能", "可以帮", "帮我", "培训", "导入", "配置", "授权", "对接", "设置", "创建", "同步", "开通", "加一下", "拉一下"]
 BUG_WORDS = ["报错", "bug", "Bug", "BUG", "不行", "没反应", "同步不了", "打不开", "丢失", "对不上", "错误"]
 
-SYSTEM_PROMPT = """你是领星ERP实施顾问团队的客户洞察分析助手。你会收到一个企业客户在企微服务群里最近一段时间的聊天记录。
-请从聊天记录中抽取：实施需求、产品优化需求、竞品信号、客户情绪，以及客户业务画像。严格按指定 JSON 输出，只输出 JSON 本身，不要 markdown 代码块，不要任何解释。
+SYSTEM_PROMPT = """你是领星ERP实施顾问团队的客户洞察分析助手。根据企业客户在企微服务群的聊天记录，抽取实施需求、产品优化需求、竞品信号、客户情绪和业务画像。严格按指定 JSON 输出，只输出 JSON，不要 markdown 或解释。
 
 判定原则：
-1. 只依据聊天记录，不编造、不推测；没有发现就返回空数组或空字符串。
-2. 每条需求/竞品必须带 quote（聊天原文摘录，≤40字，必须原样摘录）、quote_sender（发言人）、quote_time（如 2026-12-30 18:22）、confidence（0~1）。
+1. 只依据聊天记录，不编造、不推测；没有就返回空数组或空字符串。
+2. 每条需求/竞品必须带 quote（原文摘录≤40字）、quote_sender、quote_time、confidence（0~1）。
 3. kind 区分：
-   - implementation（实施需求）= 客户要顾问/客服帮忙做的事：数据初始化、基础配置、流程搭建、培训赋能、系统对接、权限报表；
+   - implementation（实施需求）= 需要实施顾问/客服后续实际投入动作，且聊天中有明确请求、约定或待办：数据初始化、基础配置、流程搭建、培训赋能、系统对接、权限报表。
    - optimization（产品优化需求）= 客户对领星ERP产品本身的不满或建议：功能缺失、Bug、体验吐槽、性能。
-4. 寒暄、催进度、单纯问价格/续费不算需求；只有抱怨「系统/产品」才进优化需求。
-5. priority：P0=阻塞业务/有流失风险，P1=重要待办，P2=一般。
-6. 竞品 level：1=随口提到，2=在做对比/试用，3=已切部分业务，4=准备切换/流失风险。
-7. 判断要克制保守，宁缺毋滥。"""
+4. 实施需求从严（宁缺毋滥）：单次问入口/怎么点/字段含义/怎么导出且已解答的答疑、规则确认、寒暄催进度、报价续费充值、产品功能咨询，都不算 implementation。
+5. 故障/报错类（订单下单报错、审核不通过、同步失败、授权失效/被停用、权限不足、数据对不上、页面报错、功能无法使用、操作失败）绝不算培训需求；疑似产品缺陷归 optimization/Bug，其他只有确需顾问执行配置/开通/对接动作时才可记 implementation。
+6. 培训赋能（培训需求）仅当综合上下文确认「客户某板块基础操作熟练度确实低，需要安排培训/带教」才生成，必须有明确证据：客户不会/不懂/不熟悉/没学过；连最基础操作都不会或做错（如不会创建 SKU、不会走基础发货流程、不会创建采购单/入库单/调拨单、不会基础订单/库存盘点）；新员工/新团队/新开站点未培训；同一板块短期多次反复问基础操作；客户主动要求培训/带教。反例（不要生成）：单次问入口/按钮/字段/导出、客服已解决的单个操作问题、报错/故障、预约会议/日常答疑。权限未开/账号未授权/入口找不到/界面与教程不一致属于权限或配置问题，不算培训。培训证据必须能在聊天原话（quote）里直接看到；只有模型转述的不算。生成时 title 写「板块+基础能力」（如「发货流程基础培训」「SKU 创建培训」），detail 写「板块+哪种基础操作/流程不会+上下文依据」；证据不足就不输出。
+7. priority：P0=阻塞业务/流失风险，P1=重要待办，P2=一般；竞品 level：1=随口提到，2=对比/试用，3=已切部分业务，4=准备切换。
+8. 不确定是否属于实施或培训需求时不输出。"""
 
 SCHEMA_HINT = """请输出如下结构的 JSON：
 {
   "summary": "30~60字概括该客户近期状态（进展、痛点、风险）",
   "profile": {"platforms": ["Amazon"], "logistics": ["FBA"], "modules": ["订单","库存"], "category": "如 3C/家居/服装，未知留空", "sites": "如 美国站/欧洲站，未知留空"},
   "requirements": [
-    {"kind": "implementation 或 optimization", "category": "实施类：数据初始化|基础配置|流程搭建|培训赋能|系统对接|权限报表；优化类：功能缺失|Bug|体验吐槽|性能",
-     "title": "不超过18字的标题", "detail": "一句话说明", "priority": "P0/P1/P2",
+    {"kind": "implementation 或 optimization", "category": "实施类：数据初始化|基础配置|流程搭建|培训赋能（仅板块级基础熟练度确实低，须满足提示词第6条）|系统对接|权限报表；优化类：功能缺失|Bug|体验吐槽|性能",
+     "title": "不超过18字的标题（培训类须写板块+基础能力）", "detail": "一句话说明（培训类须写板块+基础操作不会+上下文依据）", "priority": "P0/P1/P2",
      "quote": "原文摘录", "quote_sender": "发言人", "quote_time": "2026-12-30 18:22", "confidence": 0.85}
   ],
   "competitors": [
@@ -54,6 +54,43 @@ SCHEMA_HINT = """请输出如下结构的 JSON：
   ],
   "sentiment": {"index": 75, "neg_ratio": 0.1, "neg_topic": "负面话题，没有就空字符串", "quote": "负面原话，没有就空字符串"}
 }"""
+
+# 培训需求二次校验（兜底后处理）：避免把一次性答疑、故障排查、预约会议、权限/入口问题误判成培训需求
+TRAIN_SIGNAL_RE = re.compile(r"不会|不懂|不熟悉|不熟|没学过|没培训|未培训|新人|新来的|新同事|新员工|新团队|新开站点|零基础|基础操作|基础流程|基础.{0,6}(流程|操作|发货|SKU|sku|创建|采购|订单|库存|入库|出库)|不太会|不会做|不会用|操作不熟|熟练度|带教|从没做过|做错|操作错误|多次询问|反复询问|多次问|反复问|系统学习|教我")
+TRAIN_REQ_RE = re.compile(r"(安排|申请|预约|需要|希望|要求|想要|进行|组织|开展|提供|做).{0,16}培训|培训(需求|课程|计划|赋能)|培训一下|培训下|带教|教我|教一下|教下|教程")
+TRAIN_STRONG_RE = re.compile(r"基础操作|基础流程|基础.{0,6}(流程|操作|发货|SKU|sku|创建|采购|订单|库存|入库|出库)|零基础|新人|新来的|新同事|新员工|新团队|新开站点|没学过|没培训|未培训|不熟悉|不熟|熟练度|带教|操作不熟|系统学习|从没做过|做错|操作错误|反复询问|多次询问|反复问|多次问|教一下|教我")
+TRAIN_FAULT_RE = re.compile(r"报错|失败|异常|无法提交|审核不通过|同步不了|打不开|没反应|对不上|数据不对|丢失|权限不足|没有权限|被停用|失效|提单|bug", re.I)
+TRAIN_PERM_RE = re.compile(r"权限|授权|找不到.{0,6}入口|入口.{0,6}找不到|未开通|暂无操作权限|界面与教程不一致")
+TRAIN_DONE_RE = re.compile(r"已解答|已给出操作指引|已给出指引|客服已解答|已由客服解答|已解决|已回复")
+TRAIN_LOOKUP_RE = re.compile(r"怎么操作|怎么弄|怎么设置|怎么用|怎么下载|怎么创建|怎么调|怎么导出|在哪里|在哪|如何")
+
+
+def _training_need_ok(title, detail, quote, conf):
+    q = quote or ""
+    all_text = " ".join([title or "", detail or "", q])
+    if conf < 0.55:
+        return False
+    req = TRAIN_REQ_RE.search(q)
+    strong = TRAIN_STRONG_RE.search(q)
+    if req or strong:
+        evidence = True
+    else:
+        # 原话只有「不会/不懂」等弱信号时，必须是明确的板块基础/新人/反复询问上下文（且不是单次入口步骤提问）
+        weak = re.search(r"不会|不懂|不熟|不熟悉", q)
+        ctx = re.search(r"新人|新来的|新同事|新员工|新团队|新开站点|没学过|零基础|基础操作|基础流程|多次|反复", (detail or "") + " " + (title or ""))
+        evidence = bool(weak and ctx and not TRAIN_LOOKUP_RE.search(q))
+    if not evidence:
+        return False
+    # 故障/报错、权限/入口问题不算培训：除非原话有明确培训请求
+    if (TRAIN_FAULT_RE.search(all_text) or TRAIN_PERM_RE.search(q)) and not req:
+        return False
+    # 已由客服解答/给出指引的单次咨询，不算培训
+    if TRAIN_DONE_RE.search(all_text) and not re.search(r"安排|待|需要|希望|申请|预约", all_text):
+        return False
+    # 原话只是问入口/步骤的单次操作咨询，无明确培训请求/熟练度证据，不算培训
+    if TRAIN_LOOKUP_RE.search(q) and not (req or strong):
+        return False
+    return True
 
 
 # ---------------------------------------------------------------- prompt
@@ -141,6 +178,8 @@ def mock_analyze(customer, msgs):
             continue
         if any(w in t for w in BUG_WORDS):
             add("optimization", "Bug", t[:18], "客户反馈系统异常：" + t[:60], "P1", m)
+        elif any(w in t for w in ["培训", "不会", "不懂", "不熟悉", "没学过"]):
+            add("implementation", "培训赋能", t[:18], "客户提出培训/基础操作指导需求：" + t[:60], "P2", m)
         elif any(w in t for w in ASK_WORDS):
             add("implementation", "基础配置", t[:18], "客户提出协助事项：" + t[:60], "P2", m)
         if len(reqs) >= 5:
@@ -280,12 +319,16 @@ def analyze_one(cid, settings):
             conf = float(r.get("confidence") or 0.7)
         except Exception:
             conf = 0.7
+        conf = max(0.0, min(1.0, conf))
+        detail = (r.get("detail") or "").strip()[:300]
+        if kind == "implementation" and cat == "培训赋能" and not _training_need_ok(title, detail, quote, conf):
+            continue
         reqs.append({
-            "kind": kind, "category": cat, "title": title, "detail": (r.get("detail") or "").strip()[:300],
+            "kind": kind, "category": cat, "title": title, "detail": detail,
             "priority": pri, "quote": quote, "quote_sender": (r.get("quote_sender") or (mm["sender"] if mm else "") or ""),
             "quote_time": mm["send_time"] if mm else (_parse_ts(r.get("quote_time")) or now_ts),
             "evidence_message_id": mm["message_id"] if mm else None,
-            "confidence": max(0.0, min(1.0, conf)),
+            "confidence": conf,
         })
 
     # ---- 清洗 competitors
