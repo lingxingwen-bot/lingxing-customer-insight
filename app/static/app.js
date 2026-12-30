@@ -515,8 +515,7 @@ const GRADE_OPTS = [['', '全部'], ['S', 'S'], ['A', 'A'], ['B', 'B'], ['C', 'C
 const STAGE_OPTS = ['', '实施中', '已验收'];
 const HEALTH_OPTS = ['', '健康', '需关注', '风险', '流失预警', '未分析'];
 
-async function loadCustomers() {
-  S.shown = Math.max(60, S.shown || 60);
+function custFilterQuery() {
   const f = S.custFilter;
   const qs = new URLSearchParams();
   if (f.q.trim()) qs.set('q', f.q.trim());
@@ -525,9 +524,24 @@ async function loadCustomers() {
   if (f.module) qs.set('module', f.module);
   if (f.biz) qs.set('biz', f.biz);
   if (f.status) qs.set('status', f.status);
-  const r = await api('/api/customers?' + qs.toString());
+  return qs.toString();
+}
+
+async function loadCustomers() {
+  S.shown = Math.max(60, S.shown || 60);
+  const r = await api('/api/customers?' + custFilterQuery());
   S.customers = r.items; S.custTotal = r.total;
   S.shown = 60;
+}
+
+function exportCustomers() {
+  const qs = custFilterQuery();
+  const url = '/api/customers/export' + (qs ? '?' + qs : '');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast(`正在导出${custFilterActive() ? '当前筛选的 ' : ''}${S.custTotal} 条客户为 CSV`, 'ok');
 }
 
 function setCustFilter(k, v) {
@@ -608,7 +622,8 @@ function vCustomers() {
       <p class="sub">来自本机企微群名自动识别：命中领星客户群按客户 ID 合并（同 ID 多个群自动合并为一个客户）。</p>
     </div>
     <div class="head-actions">
-      <button class="btn" onclick="openImportModal()">⇪ 导入实施状态</button>
+      <button class="btn" onclick="exportCustomers()">⇩ 导出 CSV</button>
+      <button class="btn" onclick="openImportModal()">⇪ 批量导入客户信息</button>
       <button class="btn" onclick="startSync('scan')">⟳ 重新扫描群名</button>
       <button class="btn" onclick="startSync('today')">⟳ 同步今日聊天记录</button>
       <button class="btn primary" onclick="startSync('today', true)">⟳ 同步今日并分析</button>
@@ -635,32 +650,34 @@ function vCustomers() {
   ${IMPORT.open ? importModalHtml() : ''}`;
 }
 
-/* ---------------- 实施状态 CSV 导入 ---------------- */
+/* ---------------- 客户信息 CSV 导入 / 导出（以客户ID为准） ---------------- */
 function openImportModal() { IMPORT = { open: true, msg: '', busy: false }; const m = $('#modalRoot'); if (m) m.innerHTML = importModalHtml(); }
 function closeImportModal() { IMPORT.open = false; const m = $('#modalRoot'); if (m) m.innerHTML = ''; render(); }
 function importModalHtml() {
   return `<div class="modal-mask" onclick="if(event.target===this) closeImportModal()">
-    <div class="modal" style="width:560px">
+    <div class="modal" style="width:600px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <span class="badge indigo">表格导入</span>
-        <span style="font-size:11.5px;color:var(--ink3)">CSV（Excel 可另存为 CSV）· 按客户ID或客户名称匹配</span>
+        <span style="font-size:11.5px;color:var(--ink3)">CSV（Excel 可另存为 CSV）· 以客户ID为准匹配</span>
       </div>
-      <h3>导入实施状态</h3>
-      <p>表格只需两列：<b>客户ID、实施状态</b>（客户名称可选）。实施状态只接受「实施中」「已验收」两个值；没列出的客户保持原状态。</p>
+      <h3>批量导入客户信息</h3>
+      <p>一次可更新 <b>客户名称、客户等级、实施状态、负责人</b>：以<b>客户ID</b>为唯一匹配依据，留空的单元格保持原值，表格里没列出的客户不受影响。</p>
       <div class="modal-kv">
-        <div class="kv"><span>识别列名</span><b>客户ID / 客户名称 / 实施状态（或「状态」）</b></div>
-        <div class="kv"><span>有效取值</span><b>实施中 · 已验收（「验收」「已上线」自动归为已验收）</b></div>
-        <div class="kv"><span>匹配顺序</span><b>先客户ID → 再客户名称 → 都不中计入跳过</b></div>
+        <div class="kv"><span>识别列名</span><b>客户ID / 客户名称 / 客户等级 / 实施状态 / 负责人</b></div>
+        <div class="kv"><span>客户等级</span><b>S · A · B · C（填「未赋级」或「无」可清空）</b></div>
+        <div class="kv"><span>实施状态</span><b>实施中 · 已验收（「验收」「已上线」自动归为已验收）</b></div>
+        <div class="kv"><span>负责人</span><b>直接填姓名；填「无」或「-」可清空</b></div>
+        <div class="kv"><span>匹配规则</span><b>只认客户ID，ID 不存在则计入「未匹配」，不会按名称猜测</b></div>
       </div>
       <div class="dropzone" style="margin-top:12px">
         <b>选择表格文件（CSV）</b>
-        示例：客户ID,实施状态 → 10023881,已验收
+        推荐流程：先点「导出 CSV」→ 在 Excel 里修改 → 另存为 CSV 再导入
         <div class="dz-btn" style="display:flex;justify-content:center;gap:6px;margin-top:10px">
-          <label class="btn sm primary" style="cursor:pointer">选择 CSV 文件<input type="file" accept=".csv,text/csv" style="display:none" onchange="importStatusFile(this)"></label>
-          <button class="btn sm" onclick="downloadStatusTemplate()">下载模板</button>
+          <label class="btn sm primary" style="cursor:pointer">选择 CSV 文件<input type="file" accept=".csv,text/csv" style="display:none" onchange="importCustomerFile(this)"></label>
+          <button class="btn sm" onclick="downloadImportTemplate()">下载模板</button>
         </div>
       </div>
-      ${IMPORT.msg ? `<div class="note" style="margin-top:10px;color:#0A7F7C;white-space:pre-wrap">${esc(IMPORT.msg)}</div>` : ''}
+      ${IMPORT.msg ? `<div class="note" style="margin-top:10px;color:${IMPORT.busy ? 'var(--ink3)' : '#0A7F7C'};white-space:pre-wrap">${esc(IMPORT.msg)}</div>` : ''}
       <div class="modal-actions"><button class="btn primary" onclick="closeImportModal()">完成</button></div>
     </div>
   </div>`;
@@ -686,64 +703,79 @@ function parseCSV(text) {
   });
 }
 
-function normStage(v) {
-  const s = String(v || '').trim();
-  if (!s) return '';
-  if (s.indexOf('验收') >= 0 || s.indexOf('已上线') >= 0 || s === '上线') return '已验收';
-  if (s.indexOf('实施') >= 0 || s.indexOf('进行') >= 0) return '实施中';
-  return '';
+function findImportCol(header, exactNames, fuzzyNames) {
+  for (let i = 0; i < header.length; i++) {
+    if (exactNames.indexOf(String(header[i]).trim()) >= 0) return i;
+  }
+  if (fuzzyNames && fuzzyNames.length) {
+    for (let i = 0; i < header.length; i++) {
+      const h = String(header[i]).trim();
+      if (h && fuzzyNames.some((k) => h.indexOf(k) >= 0)) return i;
+    }
+  }
+  return -1;
 }
 
-async function importStatusFile(input) {
+async function importCustomerFile(input) {
   const file = input.files && input.files[0];
   if (!file) return;
-  const text = await file.text();
+  input.value = '';
+  let text = '';
+  try { text = await file.text(); } catch (e) { IMPORT.msg = '读取文件失败：' + e.message; refreshImportModal(); return; }
   const rows = parseCSV(text);
-  if (!rows.length) { IMPORT.msg = '文件是空的'; refreshImportModal(); return; }
+  if (rows.length < 2) { IMPORT.msg = '文件是空的（至少需要一行表头 + 一行数据）'; refreshImportModal(); return; }
   const header = rows[0];
-  const findCol = (names) => header.findIndex((h) => names.some((n) => String(h).indexOf(n) >= 0));
-  let ci = findCol(['客户ID', '客户id', 'ID', '企业ID', '客户编号']);
-  let ni = findCol(['客户名称', '公司名称', '名称', '公司']);
-  let si = findCol(['实施状态', '状态']);
-  let start = 1;
-  if (si < 0) {
-    // 没有表头：默认第 1 列=客户ID/名称，第 2 列=状态
-    ci = 0; ni = -1; si = 1; start = 0;
+  const ci = findImportCol(header, ['客户ID', '客户id', '客户编号', '企业ID', 'ID'], ['客户ID', '客户id', '企业ID', '客户编号']);
+  if (ci < 0) { IMPORT.msg = '没有找到「客户ID」列：请用「导出 CSV」或模板作为表头（至少包含 客户ID 列）'; refreshImportModal(); return; }
+  const ni = findImportCol(header, ['客户名称', '公司名称', '客户全称', '名称'], ['客户名称', '公司名称']);
+  const gi = findImportCol(header, ['客户等级', '等级', '客户级别'], ['等级']);
+  const si = findImportCol(header, ['实施状态', '状态'], ['实施状态']);
+  const oi = findImportCol(header, ['负责人', '实施负责人', '顾问'], ['负责人']);
+  if (ni < 0 && gi < 0 && si < 0 && oi < 0) {
+    IMPORT.msg = '只有客户ID列，没有可更新的列（客户名称 / 客户等级 / 实施状态 / 负责人）'; refreshImportModal(); return;
   }
-  if (si < 0) { IMPORT.msg = '没有找到「实施状态」列，请检查表头（示例：客户ID,客户名称,实施状态）'; refreshImportModal(); return; }
-  const byId = {}, byName = {};
-  (S.customers || []).forEach((c) => { byId[c.id] = c; byName[c.name] = c; });
-  let ok = 0, skip = 0, fail = 0, badStatus = 0;
-  IMPORT.busy = true;
-  for (let i = start; i < rows.length; i++) {
+  const payload = [];
+  for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     if (!r || !r.length) continue;
-    const idv = ci >= 0 ? String(r[ci] || '').trim() : '';
-    const nmv = ni >= 0 ? String(r[ni] || '').trim() : '';
-    const st = normStage(r[si]);
-    let cust = null;
-    if (idv && byId[idv]) cust = byId[idv];
-    if (!cust && nmv) { cust = byName[nmv] || (S.customers || []).find((c) => c.name.indexOf(nmv) >= 0 || nmv.indexOf(c.name) >= 0 && c.name.length >= 2); }
-    if (!cust) { skip++; continue; }
-    if (!st) { badStatus++; continue; }
-    try {
-      await api('/api/customers/' + encodeURIComponent(cust.id), { method: 'PATCH', body: { stage: st } });
-      cust.stage = st; ok++;
-    } catch (e) { fail++; }
+    const item = { id: String(r[ci] || '').trim() };
+    if (ni >= 0) item.name = String(r[ni] || '').trim();
+    if (gi >= 0) item.grade = String(r[gi] || '').trim();
+    if (si >= 0) item.stage = String(r[si] || '').trim();
+    if (oi >= 0) item.owner = String(r[oi] || '').trim();
+    if (!item.id && !item.name && !item.grade && !item.stage && !item.owner) continue;
+    payload.push(item);
   }
-  IMPORT.busy = false;
-  IMPORT.msg = `导入完成：成功更新 ${ok} 条${badStatus ? '，状态无法识别 ' + badStatus + ' 条' : ''}${skip ? '，未匹配到客户 ' + skip + ' 条' : ''}${fail ? '，失败 ' + fail + ' 条' : ''}。`;
-  toast(IMPORT.msg, 'ok');
+  if (!payload.length) { IMPORT.msg = '没有可导入的数据行'; refreshImportModal(); return; }
+  if (payload.length > 2000) { IMPORT.msg = `一次最多导入 2000 行（当前 ${payload.length} 行），请拆分后再试`; refreshImportModal(); return; }
+  IMPORT.busy = true; IMPORT.msg = `正在导入 ${payload.length} 行…`; refreshImportModal();
+  try {
+    const r = await api('/api/customers/import', { method: 'POST', body: { rows: payload } });
+    let m = `导入完成：共 ${r.total} 行，更新 ${r.updated} 条`;
+    if (r.unchanged) m += `，无变化 ${r.unchanged} 条`;
+    if (r.no_id) m += `，缺少客户ID ${r.no_id} 行`;
+    if (r.unmatched) m += `\n未匹配到客户ID ${r.unmatched} 条` + (r.unmatched_sample && r.unmatched_sample.length ? '：' + r.unmatched_sample.join('、') + (r.unmatched > r.unmatched_sample.length ? ' 等' : '') : '');
+    if (r.invalid) m += `\n字段无法识别 ${r.invalid} 条：` + (r.invalid_sample || []).join('；');
+    IMPORT.msg = m;
+    IMPORT.busy = false;
+    toast(`导入完成：更新 ${r.updated} 条`, 'ok');
+    await loadCustomers();
+  } catch (e) {
+    IMPORT.busy = false;
+    IMPORT.msg = '导入失败：' + e.message;
+    toast(IMPORT.msg, 'err');
+  }
   refreshImportModal();
   render();
 }
 function refreshImportModal() { const m = $('#modalRoot'); if (m) m.innerHTML = importModalHtml(); }
-function downloadStatusTemplate() {
-  const sample = (S.customers || []).slice(0, 5).map((c) => `"${c.id}","${(c.name || '').replace(/"/g, '""')}","${c.stage || '实施中'}"`).join('\n');
-  const csv = '\uFEFF客户ID,客户名称,实施状态\n' + (sample || '10023881,示例客户,已验收') + '\n';
+function downloadImportTemplate() {
+  const q = (s) => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
+  const sample = (S.customers || []).slice(0, 5).map((c) => [q(c.id), q(c.name || ''), q(c.grade || ''), q(c.stage || '实施中'), q(c.owner || '')].join(',')).join('\n');
+  const csv = '\uFEFF客户ID,客户名称,客户等级,实施状态,负责人\n' + (sample || '10023881,示例客户,S,实施中,张三') + '\n';
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = '实施状态导入模板.csv'; a.click();
+  a.href = URL.createObjectURL(blob); a.download = '客户信息导入模板.csv'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 

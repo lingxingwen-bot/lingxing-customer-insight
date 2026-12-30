@@ -5,7 +5,9 @@
 启动：python3 app/server.py [端口，默认 8765]
 打开：http://127.0.0.1:8765
 """
+import csv
 import datetime
+import io
 import json
 import os
 import re
@@ -144,7 +146,7 @@ def api_dashboard():
     }
 
 
-def api_customers(params):
+def _customers_where(params):
     q = (params.get("q") or [""])[0].strip()
     grade = (params.get("grade") or [""])[0].strip()
     stage = (params.get("stage") or [""])[0].strip()
@@ -184,7 +186,11 @@ def api_customers(params):
         else:
             where += " AND cu.status=?"
             args.append(status)
+    return where, args
 
+
+def api_customers(params):
+    where, args = _customers_where(params)
     base = " FROM customer cu " + where
     total = db.q1("SELECT COUNT(*) n " + base, tuple(args))["n"]
     rows = db.q(
@@ -201,6 +207,164 @@ def api_customers(params):
         tuple(args),
     )
     return {"total": total, "items": [cust_json(r) for r in rows]}
+
+
+# ---------------------------------------------------------------- 客户列表：导出 / 批量导入
+
+EXPORT_HEADERS = ["客户ID", "客户名称", "客户等级", "实施状态", "负责人", "健康状态", "健康分", "使用板块", "业务情况", "群数", "消息数", "最近活跃"]
+_GRADE_CLEAR_WORDS = ("无", "-", "—", "未赋级", "未分级", "清除", "空", "NONE", "NULL")
+_STAGE_CLEAR_WORDS = ("无", "-", "—", "清除")
+
+
+def _fmt_ts_date(ts):
+    if not ts:
+        return ""
+    try:
+        return datetime.datetime.fromtimestamp(int(ts), TZ).strftime("%Y-%m-%d %H:%M")
+    except Exception:
+        return ""
+
+
+def api_customers_export(params):
+    """导出客户列表为 CSV 文本（带 BOM），尊重当前筛选条件。"""
+    where, args = _customers_where(params)
+    rows = db.q(
+        """SELECT cu.*,
+             (SELECT COUNT(*) FROM conversation c WHERE c.customer_id=cu.id) AS conv_count,
+             (SELECT MAX(c.last_message_time) FROM conversation c WHERE c.customer_id=cu.id) AS last_active,
+             (SELECT COUNT(*) FROM message m WHERE m.customer_id=cu.id) AS msg_count
+           FROM customer cu """ + where + """ ORDER BY cu.id""",
+        tuple(args),
+    )
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(EXPORT_HEADERS)
+    for r in rows:
+        d = cust_json(r)
+        w.writerow([
+            d.get("id") or "",
+            d.get("name") or "",
+            d.get("grade") or "",
+            d.get("stage") or "",
+            d.get("owner") or "",
+            d.get("status") or "",
+            "" if d.get("health") is None else d.get("health"),
+            "、".join(d.get("modules") or []),
+            "、".join(d.get("platforms") or []),
+            d.get("conv_count") or 0,
+            d.get("msg_count") or 0,
+            _fmt_ts_date(d.get("last_active")),
+        ])
+    return "\ufeff" + buf.getvalue(), len(rows)
+
+
+def _norm_grade_in(v):
+    """返回 (值, 是否有效)。值 None 表示未提供/不修改；'' 表示清空。"""
+    s = str(v if v is not None else "").strip()
+    if s == "":
+        return None, True
+    if s.upper() in _GRADE_CLEAR_WORDS:
+        return "", True
+    up = s.upper().replace("级", "").replace("等", "").replace("客户", "").strip()
+    if up in ("S", "A", "B", "C"):
+        return up, True
+    return None, False
+
+
+def _norm_stage_in(v):
+    """返回 (值, 是否有效)。实现状态只支持 实施中 / 已验收；空表示不修改。"""
+    s = str(v if v is not None else "").strip()
+    if s == "":
+        return None, True
+    if s in ("实施中", "已验收"):
+        return s, True
+    if any(k in s for k in ("验收", "上线", "完成", "结束")):
+        return "已验收", True
+    if any(k in s for k in ("实施", "进行", "推进", "中")):
+        return "实施中", True
+    return None, False
+
+
+def api_customers_import(body):
+    """按客户ID为准批量更新客户信息（客户名称 / 客户等级 / 实施状态 / 负责人）。"""
+    rows = body.get("rows")
+    if not isinstance(rows, list):
+        return None, "请求格式不对：需要 rows 数组"
+    existing = {str(r["id"]): dict(r) for r in db.q("SELECT id, name, grade, stage, owner FROM customer")}
+    now = db.now()
+    updated = 0
+    unchanged = 0
+    unmatched = []
+    invalid = []
+    no_id = 0
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        cid = str(item.get("id") or "").strip()
+        if not cid:
+            no_id += 1
+            continue
+        cust = existing.get(cid)
+        if not cust:
+            unmatched.append(cid)
+            continue
+        fields, args = [], []
+        name = item.get("name")
+        if name is not None:
+            name = str(name).strip()[:80]
+            if name and name != (cust.get("name") or ""):
+                fields.append("name=?")
+                args.append(name)
+        if "grade" in item:
+            g, ok = _norm_grade_in(item.get("grade"))
+            if not ok:
+                invalid.append("%s：等级「%s」无法识别（只能是 S/A/B/C，填「未赋级」可清空）" % (cid, item.get("grade")))
+                continue
+            if g is not None and g != (cust.get("grade") or ""):
+                fields.append("grade=?")
+                args.append(g)
+        if "stage" in item:
+            st, ok = _norm_stage_in(item.get("stage"))
+            if not ok:
+                invalid.append("%s：实施状态「%s」无法识别（只能是 实施中 / 已验收）" % (cid, item.get("stage")))
+                continue
+            if st is not None and st != (cust.get("stage") or ""):
+                fields.append("stage=?")
+                args.append(st)
+        if "owner" in item and item.get("owner") is not None:
+            ow = str(item.get("owner")).strip()[:40]
+            if ow in _STAGE_CLEAR_WORDS:
+                ow = ""
+            if ow != (cust.get("owner") or ""):
+                fields.append("owner=?")
+                args.append(ow)
+        if not fields:
+            unchanged += 1
+            continue
+        fields.append("updated_at=?")
+        args.append(now)
+        args.append(cid)
+        db.ex("UPDATE customer SET " + ",".join(fields) + " WHERE id=?", tuple(args))
+        # 同一 ID 在文件里出现多次时，后续行基于最新值比较
+        for k in ("name", "grade", "stage", "owner"):
+            if k + "=?" in fields:
+                cust[k] = args[fields.index(k + "=?")]
+        updated += 1
+    result = {
+        "ok": True,
+        "total": len(rows),
+        "updated": updated,
+        "unchanged": unchanged,
+        "unmatched": len(unmatched),
+        "unmatched_sample": unmatched[:20],
+        "invalid": len(invalid),
+        "invalid_sample": invalid[:20],
+        "no_id": no_id,
+    }
+    if updated:
+        # 健康状态/评分来自客户信息与消息，这里不需要重算；仅清掉 dashboard 缓存占位（如有）
+        pass
+    return result, None
 
 
 def api_customer_detail(cid):
@@ -433,6 +597,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(api_dashboard())
             if method == "GET" and path == "/api/customers":
                 return self._send_json(api_customers(params))
+            if method == "GET" and path == "/api/customers/export":
+                csv_text, n = api_customers_export(params)
+                raw = csv_text.encode("utf-8")
+                fname = urllib.parse.quote("客户列表_%s.csv" % datetime.datetime.now(TZ).strftime("%Y%m%d"))
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", "attachment; filename=\"customers.csv\"; filename*=UTF-8''" + fname)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            if method == "POST" and path == "/api/customers/import":
+                res, err = api_customers_import(body)
+                if err:
+                    return self._send_json({"error": err}, 400)
+                return self._send_json(res)
             if method == "GET" and path == "/api/requirements":
                 return self._send_json(api_requirements(params))
             if method == "GET" and path == "/api/settings":
