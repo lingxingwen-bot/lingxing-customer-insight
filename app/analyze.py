@@ -13,6 +13,7 @@ import traceback
 import db
 import jobs
 import llm
+import members
 
 TZ = datetime.timezone(datetime.timedelta(hours=8))
 
@@ -85,11 +86,16 @@ def build_prompt(customer, convs, msgs, days=14):
     groups = "、".join(sorted({(c["name"] or "") for c in convs}))[:200]
     cid = customer["id"]
     name = customer["name"]
+    kp = db.jload(dict(customer).get("kp"), []) or []
+    kp_txt = "、".join(
+        (str(p.get("name") or "") + ("（%s）" % p["role"] if p.get("role") and p.get("role") != "成员" else ""))
+        for p in kp if isinstance(p, dict) and p.get("name")
+    )[:160]
     span_from = _fmt_ts(msgs[0]["send_time"]) if msgs else ""
     span_to = _fmt_ts(msgs[-1]["send_time"]) if msgs else ""
     head = (
-        "客户：%s（客户ID：%s，等级：%s，实施状态：%s）\n服务群：%s\n聊天时间：%s ~ %s，共 %d 条\n\n聊天记录：\n"
-        % (name, cid, customer["grade"] or "未赋级", customer["stage"] or "实施中", groups or "未知", span_from, span_to, len(lines))
+        "客户：%s（客户ID：%s，等级：%s，实施状态：%s）\n服务群：%s\n关键人（KP）：%s\n聊天时间：%s ~ %s，共 %d 条\n\n聊天记录：\n"
+        % (name, cid, customer["grade"] or "未赋级", customer["stage"] or "实施中", groups or "未知", kp_txt or "未知", span_from, span_to, len(lines))
     )
     user = head + "\n".join(lines) + "\n\n" + SCHEMA_HINT
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
@@ -234,6 +240,13 @@ def analyze_one(cid, settings):
     if not msgs:
         return {"id": cid, "status": "skipped", "reason": "暂无消息，请先同步"}
 
+    # 分析时同步刷新群成员并推断 KP（成员已有缓存时只做本地重算，不调用企微）
+    try:
+        members.refresh_members(cid, best_effort=True)
+        cust = db.q1("SELECT * FROM customer WHERE id=?", (cid,)) or cust
+    except Exception:
+        traceback.print_exc()
+
     provider = (settings.get("provider") or "doubao").lower()
     if provider == "mock":
         data = mock_analyze(cust, msgs)
@@ -367,7 +380,8 @@ def analyze_one(cid, settings):
          health, status, model_tag, now_ts, now_ts, cid),
     )
     c.commit()
-    return {"id": cid, "status": "ok", "needs": len(reqs), "comps": len(comps), "health": health}
+    kp_count = len(db.jload(dict(cust).get("kp"), []) or [])
+    return {"id": cid, "status": "ok", "needs": len(reqs), "comps": len(comps), "health": health, "kp_count": kp_count}
 
 
 # ---------------------------------------------------------------- 批量 + 任务

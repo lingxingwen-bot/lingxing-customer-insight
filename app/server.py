@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import analyze  # noqa: E402
 import db  # noqa: E402
+import feishu_form  # noqa: E402
 import jobs  # noqa: E402
 import llm  # noqa: E402
 import members  # noqa: E402
@@ -30,7 +31,7 @@ import wecom  # noqa: E402
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TZ = datetime.timezone(datetime.timedelta(hours=8))
 APP_NAME = "customer-insight"
-APP_VERSION = "0.11.0"
+APP_VERSION = "0.12.0"
 
 _DOCTOR_CACHE = {"at": 0, "val": None}
 _DOCTOR_LOCK = threading.Lock()
@@ -620,6 +621,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(res)
             if method == "GET" and path == "/api/requirements":
                 return self._send_json(api_requirements(params))
+            if method == "GET" and len(segs) == 4 and segs[:2] == ["api", "requirements"] and segs[3] == "feishu-prefill":
+                rid = segs[2]
+                row = db.q1("SELECT r.*, cu.name AS customer_name FROM requirement r LEFT JOIN customer cu ON cu.id=r.customer_id WHERE r.id=?", (rid,))
+                if not row:
+                    return self._send_json({"error": "需求不存在"}, 404)
+                req = dict(row)
+                crow = db.q1("SELECT * FROM customer WHERE id=?", (req.get("customer_id"),))
+                cust = dict(crow) if crow else {"id": req.get("customer_id"), "name": req.get("customer_name") or ""}
+                return self._send_json(feishu_form.build_prefill(req, cust))
             if method == "GET" and path == "/api/settings":
                 return self._send_json(api_settings_get())
             if method == "GET" and len(segs) == 3 and segs[:2] == ["api", "jobs"]:

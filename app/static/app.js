@@ -207,7 +207,7 @@ function parseHash() {
 }
 
 function highlightNav(name) {
-  const map = { dashboard: '/dashboard', customers: '/customers', customer: '/customers', requirements: '/requirements', settings: '/settings' };
+  const map = { dashboard: '/dashboard', customers: '/customers', customer: '/customer', requirements: '/requirements', settings: '/settings' };
   const target = map[name] || '/dashboard';
   $$('.nav-item').forEach((el) => el.classList.toggle('active', el.getAttribute('data-route') === target));
 }
@@ -216,7 +216,10 @@ function setCrumb(group, name) {
   if (g) g.textContent = group;
   if (n) n.textContent = name;
 }
-function goCustomer(id) { location.hash = '#/customer/' + encodeURIComponent(id); }
+function goCustomer(id) {
+  try { localStorage.setItem('ci_last_customer', String(id)); } catch (e) {}
+  location.hash = '#/customer/' + encodeURIComponent(id);
+}
 function focusCustomerSearch() {
   if (location.hash.indexOf('#/customers') !== 0) location.hash = '#/customers';
   setTimeout(() => { const el = $('#custSearch'); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }, 120);
@@ -242,8 +245,19 @@ async function render(force) {
       view.innerHTML = vCustomers();
       restoreSearchFocus();
     } else if (r.name === 'customer') {
-      if (!r.id) { location.hash = '#/customers'; return; }
       setCrumb('工作区', '客户 360');
+      if (!r.id) {
+        let lastCid = '';
+        try { lastCid = localStorage.getItem('ci_last_customer') || ''; } catch (e) {}
+        if (lastCid) { location.hash = '#/customer/' + encodeURIComponent(lastCid); return; }
+        view.innerHTML = `
+          <div class="page-head"><div><div class="eyebrow">客户 360</div><h1>客户 360</h1>
+          <p class="sub">一屏看清客户画像、实施需求、产品优化需求、竞品信号与情绪变化。</p></div>
+          <div class="head-actions"><a class="btn primary" href="#/customers">去客户列表选择客户 →</a></div></div>
+          <div class="card">${emptyBox('🔍', '还没有选择客户', '从客户列表点击任意客户，即可进入客户 360 查看完整档案。', '<a class="btn primary sm" href="#/customers">去客户列表 →</a>')}</div>`;
+        return;
+      }
+      try { localStorage.setItem('ci_last_customer', String(r.id)); } catch (e) {}
       if (S.detailId !== r.id) { S.detailId = r.id; S.detail = null; S.detailMsgs = null; S.msgConv = ''; S.detailTab = '概览'; S.msgLimit = 200; }
       if (!S.detail || force) S.detail = await api('/api/customers/' + encodeURIComponent(r.id));
       if (seq !== renderSeq) return;
@@ -691,11 +705,12 @@ function vCustomers() {
       <td>${reqs}</td>
       <td>${compBadge(c.comp)}</td>
       <td style="font-size:11.5px;color:var(--ink3);white-space:nowrap">${c.last_active ? ago(c.last_active) : '—'}</td>
+      <td style="white-space:nowrap"><span class="link-btn" onclick="event.stopPropagation();goCustomer('${esc(c.id)}')">查看客户详情 →</span></td>
     </tr>`;
   }).join('');
 
   const tableHtml = rows.length ? `<div class="tbl-wrap"><table class="tbl">
-    <thead><tr><th>客户</th><th>等级</th><th>客户业务</th><th>主要 KP</th><th>实施状态</th><th>健康分</th><th>需求</th><th>竞品信号</th><th>最近活跃</th></tr></thead>
+    <thead><tr><th>客户</th><th>等级</th><th>客户业务</th><th>主要 KP</th><th>实施状态</th><th>健康分</th><th>需求</th><th>竞品信号</th><th>最近活跃</th><th>操作</th></tr></thead>
     <tbody>${body}</tbody></table></div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 10px 4px;font-size:12px;color:var(--ink3);flex-wrap:wrap;gap:8px">
       <span>显示 ${rows.length} / ${total} 条${custFilterActive() ? ' · 筛选后' : ''}</span>
@@ -926,7 +941,7 @@ async function analyzeCustomer() {
   try {
     const r = await api('/api/customers/' + encodeURIComponent(id) + '/analyze', { method: 'POST', body: {} });
     if (r.status === 'skipped') toast('已跳过：' + (r.reason || ''), 'err');
-    else toast(`分析完成：识别 ${r.needs || 0} 条需求 · ${r.comps || 0} 条竞品信号 · 健康分 ${r.health}`, 'ok');
+    else toast(`分析完成：识别 ${r.needs || 0} 条需求 · ${r.comps || 0} 条竞品信号 · KP ${r.kp_count || 0} 人 · 健康分 ${r.health}`, 'ok');
     S.detail = await api('/api/customers/' + encodeURIComponent(id));
     S.customers = null; S.dash = null; S.reqData = null;
     await refreshStatus();
@@ -973,11 +988,127 @@ function copyReq(id) {
   copyText(t);
 }
 
+/* ---------------- 飞书需求单预填（产品优化需求） ---------------- */
+const FEISHU_FIELD_IDS = {
+  '企业ID': 'fs-company', '模块-落地页': 'fs-page', '反馈描述': 'fs-desc',
+  '反馈角色': 'fs-role', '已支持的竞品': 'fs-comp', '反馈平台': 'fs-platform',
+  '区域': 'fs-region', '快速需求类型': 'fs-quick', '提交人': 'fs-submitter',
+};
+const FEISHU_REQUIRED = ['企业ID', '模块-落地页', '反馈描述', '反馈角色', '已支持的竞品', '反馈平台', '区域', '提交人'];
+
+function feishuMissing() {
+  if (!S.feishu) return [];
+  const v = S.feishu.values;
+  return FEISHU_REQUIRED.filter((k) => !String(v[k] || '').trim());
+}
+function feishuCountLabel() {
+  return '必填项已填 ' + (FEISHU_REQUIRED.length - feishuMissing().length) + ' / ' + FEISHU_REQUIRED.length;
+}
+function feishuSet(k, v) {
+  if (!S.feishu) return;
+  S.feishu.values[k] = v;
+  const tag = document.querySelector('[data-fs-tag="' + k + '"]');
+  if (tag) {
+    const ok = !!String(v || '').trim();
+    tag.className = 'badge ' + (ok ? 'green' : 'amber');
+    tag.textContent = ok ? '已预填' : '需手选';
+  }
+  const el = $('#fs-count');
+  if (el) el.textContent = feishuCountLabel();
+}
+function feishuSelectHtml(name, blankLabel) {
+  const d = S.feishu.data, v = S.feishu.values[name] || '';
+  const opts = d.options[name] || [];
+  let html = `<option value="">${esc(blankLabel || '请选择')}</option>`;
+  if (v && opts.indexOf(v) < 0) html += `<option value="${esc(v)}" selected>${esc(v)}</option>`;
+  html += opts.map((o) => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('');
+  return html;
+}
+function feishuModalHtml() {
+  const d = S.feishu.data, v = S.feishu.values;
+  const tag = (name) => {
+    const ok = !!String(v[name] || '').trim();
+    return `<span class="badge ${ok ? 'green' : 'amber'}" data-fs-tag="${esc(name)}" style="font-size:10px;padding:1px 6px;margin-left:4px">${ok ? '已预填' : '需手选'}</span>`;
+  };
+  const hint = (name) => `<span class="hint">${esc((d.hints || {})[name] || '')}</span>`;
+  const pageOpts = (d.options['模块-落地页'] || []).map((o) => `<option value="${esc(o)}"></option>`).join('');
+  return `<div class="modal-mask" onclick="if(event.target===this) closeFeishuModal()">
+    <div class="modal" style="width:680px;max-height:90vh;overflow:auto">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+        <span class="badge indigo">飞书需求单</span>
+        <span style="font-size:11.5px;color:var(--ink3)">提交用户反馈 · 自动预填</span>
+        <span id="fs-count" style="margin-left:auto;font-size:11.5px;color:var(--ink3)">${feishuCountLabel()}</span>
+      </div>
+      <h3>${esc(d.requirement.title)}</h3>
+      <p>客户：<span class="link-btn" onclick="viewFeishuCustomer()">${esc(d.customer.name || '未命名客户')}（${esc(d.customer.id || '')}）· 查看客户 360 →</span></p>
+      ${d.requirement.quote ? `<blockquote class="quote" style="margin:10px 0 0">“${esc(d.requirement.quote)}”${d.requirement.quote_sender ? ' —— ' + esc(d.requirement.quote_sender) : ''}</blockquote>` : ''}
+      <div class="note" style="margin:10px 0 12px;line-height:1.7">已按飞书需求单字段自动生成预填内容，可直接修改。点「打开飞书需求单」会带上预填值，核对后点提交即可；<b>售前客户编号、反馈附件</b>不支持预填，<b>模块-落地页</b>等关联记录如果未命中，需要在飞书表单里手动选择。</div>
+      <div class="form-grid">
+        <div class="field"><label>企业ID${tag('企业ID')}</label><input class="inp" id="fs-company" value="${esc(v['企业ID'] || '')}" placeholder="如 100048" oninput="feishuSet('企业ID', this.value)">${hint('企业ID')}</div>
+        <div class="field"><label>模块-落地页${tag('模块-落地页')}</label><input class="inp" id="fs-page" list="fs-page-list" value="${esc(v['模块-落地页'] || '')}" placeholder="如 财务-利润报表" oninput="feishuSet('模块-落地页', this.value)"><datalist id="fs-page-list">${pageOpts}</datalist>${hint('模块-落地页')}</div>
+        <div class="field"><label>反馈角色${tag('反馈角色')}</label><select class="inp" id="fs-role" onchange="feishuSet('反馈角色', this.value)">${feishuSelectHtml('反馈角色', '请选择')}</select>${hint('反馈角色')}</div>
+        <div class="field"><label>已支持的竞品${tag('已支持的竞品')}</label><select class="inp" id="fs-comp" onchange="feishuSet('已支持的竞品', this.value)">${feishuSelectHtml('已支持的竞品', '请选择')}</select>${hint('已支持的竞品')}</div>
+        <div class="field"><label>反馈平台${tag('反馈平台')}</label><select class="inp" id="fs-platform" onchange="feishuSet('反馈平台', this.value)">${feishuSelectHtml('反馈平台', '请选择（未识别，需手选）')}</select>${hint('反馈平台')}</div>
+        <div class="field"><label>区域${tag('区域')}</label><select class="inp" id="fs-region" onchange="feishuSet('区域', this.value)">${feishuSelectHtml('区域', '请选择（未识别，需手选）')}</select>${hint('区域')}</div>
+        <div class="field"><label>快速需求类型 <span class="muted" style="font-size:10.5px">选填</span></label><select class="inp" id="fs-quick" onchange="feishuSet('快速需求类型', this.value)">${feishuSelectHtml('快速需求类型', '不预填（选填）')}</select>${hint('快速需求类型')}</div>
+        <div class="field"><label>提交人${tag('提交人')}</label><input class="inp" id="fs-submitter" value="${esc(v['提交人'] || '')}" oninput="feishuSet('提交人', this.value)">${hint('提交人')}</div>
+        <div class="field full"><label>反馈描述${tag('反馈描述')}</label><textarea class="inp" id="fs-desc" rows="5" style="height:auto;padding:9px 11px;line-height:1.65" oninput="feishuSet('反馈描述', this.value)">${esc(v['反馈描述'] || '')}</textarea>${hint('反馈描述')}</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeFeishuModal()">取消</button>
+        <button class="btn" onclick="copyFeishuFields()">复制预填内容</button>
+        <button class="btn primary" onclick="feishuOpen()">↗ 打开飞书需求单（已预填）</button>
+      </div>
+    </div>
+  </div>`;
+}
+async function openFeishuModal(rid) {
+  try {
+    const d = await api('/api/requirements/' + rid + '/feishu-prefill');
+    S.feishu = { data: d, values: Object.assign({}, d.fields) };
+    const m = $('#modalRoot'); if (m) m.innerHTML = feishuModalHtml();
+  } catch (e) { toast(e.message, 'err'); }
+}
+function closeFeishuModal() {
+  S.feishu = null;
+  const m = $('#modalRoot'); if (m) m.innerHTML = '';
+}
+function viewFeishuCustomer() {
+  if (!S.feishu) return;
+  const cid = S.feishu.data.customer.id;
+  closeFeishuModal();
+  if (cid) goCustomer(cid);
+}
+function feishuUrl() {
+  const v = S.feishu.values, parts = [];
+  Object.keys(v).forEach((k) => {
+    const val = String(v[k] || '').trim();
+    if (val) parts.push('prefill_' + encodeURIComponent(k) + '=' + encodeURIComponent(val));
+  });
+  return S.feishu.data.form_url + (parts.length ? '?' + parts.join('&') : '');
+}
+function feishuOpen() {
+  if (!S.feishu) return;
+  const missing = feishuMissing();
+  const url = feishuUrl();
+  const w = window.open(url, '_blank');
+  if (!w) { toast('浏览器拦截了新窗口，请允许弹窗后重试', 'err'); return; }
+  if (missing.length) toast('已打开飞书需求单；还有 ' + missing.length + ' 项未预填，请在飞书表单里手动选择：' + missing.join('、'), '');
+  else toast('已打开飞书需求单（已自动预填），核对后点提交', 'ok');
+  closeFeishuModal();
+}
+function copyFeishuFields() {
+  if (!S.feishu) return;
+  const v = S.feishu.values;
+  const lines = Object.keys(v).filter((k) => String(v[k] || '').trim()).map((k) => k + '：' + String(v[k]).trim());
+  copyText('【飞书需求单 · 预填内容】\n' + lines.join('\n') + '\n表单：' + S.feishu.data.form_url);
+}
+
 function reqCard(r, opts) {
   opts = opts || {};
   const kind = r.kind;
   const custLine = opts.showCustomer && r.customer_name
-    ? `<div style="font-size:11.5px;color:var(--ink3);margin-bottom:4px"><span class="link-btn" onclick="event.stopPropagation();goCustomer('${esc(r.customer_id)}')">${esc(r.customer_name)} →</span>${r.grade ? ' · ' + esc(r.grade) + ' 级' : ''}</div>` : '';
+    ? `<div style="font-size:11.5px;color:var(--ink3);margin-bottom:4px"><span class="link-btn" onclick="event.stopPropagation();goCustomer('${esc(r.customer_id)}')">${esc(r.customer_name)} · 查看客户详情 →</span>${r.grade ? ' · ' + esc(r.grade) + ' 级' : ''}</div>` : '';
   return `<div class="kcard ${kind === 'optimization' ? 'comp-card' : ''}">
     ${custLine}
     <div class="k-top">${priChip(r.priority)}${catChip(kind, r.category)}${reqStatusBadge(r.status)}
@@ -989,6 +1120,7 @@ function reqCard(r, opts) {
       <span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(r.quote_sender || '—')}${r.quote_time ? ' · ' + fmtTime(r.quote_time) : ''}</span>
       <span class="chips" style="flex:none">
         <select class="inp sm" style="width:auto;height:26px" onchange="setReqStatus(${r.id}, this.value)">${REQ_STATUSES.map((s) => `<option ${((r.status || '待确认') === s) ? 'selected' : ''}>${s}</option>`).join('')}</select>
+        ${kind === 'optimization' ? `<button class="btn sm primary" onclick="openFeishuModal(${r.id})" title="自动预填并跳转飞书需求单">↗ 飞书需求单</button>` : ''}
         <button class="btn sm" onclick="copyReq(${r.id})">复制</button>
       </span>
     </div>
@@ -1115,9 +1247,9 @@ function custOverview(d) {
   // KP
   const kpHtml = kp.length
     ? kp.map((p) => `<div class="person"><div class="p-ava">${esc((p.name || '?').slice(0, 1))}</div><div class="p-info"><div class="p-name">${esc(p.name)} <span class="badge gray" style="margin-left:4px">${esc(p.role || '成员')}</span></div><div class="p-role">${p.role && p.role !== '成员' ? '根据群昵称 / 身份推断' : '客户侧成员'}</div></div></div>`).join('')
-    : `<div class="empty" style="padding:14px">还没有识别到客户侧成员<div><button class="btn sm" id="btnRefreshKp" onclick="refreshKp()">⟳ 识别群成员 / KP</button></div></div>`;
+    : `<div class="empty" style="padding:14px">还没有识别到客户侧成员<div style="margin-top:4px;font-size:11.5px;color:var(--ink3)">点「立即分析」时会自动同步群成员并识别 KP</div><div><button class="btn sm" id="btnRefreshKp" onclick="refreshKp()">⟳ 仅刷新群成员 / KP</button></div></div>`;
   const kpCard = `<div class="card c4">
-    <div class="card-h"><h3>关键决策人 KP</h3><span class="cap">${kp.length ? '识别 ' + kp.length + ' 人' : ''}${members.internal.length ? ' · 领星同事 ' + members.internal.length + ' 人' : ''}</span></div>
+    <div class="card-h"><h3>关键决策人 KP</h3><span class="cap">${kp.length ? '识别 ' + kp.length + ' 人' : '分析时自动识别'}${members.internal.length ? ' · 领星同事 ' + members.internal.length + ' 人' : ''}</span></div>
     ${kpHtml}
     ${kp.length ? `<div style="margin-top:8px"><button class="btn sm" onclick="refreshKp()">⟳ 刷新成员 / KP</button></div>` : ''}
   </div>`;
@@ -1195,7 +1327,7 @@ function custReqTab(list, kind) {
 function custOptTab(list) {
   return `<div class="card">
     <div class="card-h"><h3>产品优化需求 <span class="badge violet" style="margin-left:4px">${list.length} 条</span></h3><span class="cap">产品侧 · 可转飞书需求单</span></div>
-    <div class="note" style="margin-bottom:12px">客户对领星 ERP 产品本身的不满或建议：功能缺失 / Bug / 体验吐槽 / 性能。点「复制」可一键复制标题 + 描述 + 原话，直接粘贴到飞书需求单。</div>
+    <div class="note" style="margin-bottom:12px">客户对领星 ERP 产品本身的不满或建议：功能缺失 / Bug / 体验吐槽 / 性能。点「↗ 飞书需求单」会按需求单字段自动预填并跳转飞书表单，确认后提交；也可点「复制」复制文案。</div>
     ${list.length ? list.map((r) => reqCard(r)).join('') : emptyBox('💡', '暂无产品优化需求', '客户没有吐槽产品，或还没分析。')}
   </div>`;
 }

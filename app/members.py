@@ -29,15 +29,25 @@ def is_internal_member(name, display, real_name=""):
     return "领星" in t or "ASINKING" in t.upper() or "asinking" in t.lower()
 
 
-def refresh_members(cid, force=False):
-    """拉取客户所有群的成员（有缓存则直接读缓存），并更新 customer.kp。"""
+def refresh_members(cid, force=False, best_effort=False):
+    """拉取客户所有群的成员（有缓存则直接读缓存），并更新 customer.kp。
+
+    best_effort=True 时单个群拉取失败会跳过该群、继续处理其它群（用于分析流程自动刷新 KP）。
+    """
     convs = db.q("SELECT conversation_id, name FROM conversation WHERE customer_id=?", (cid,))
     fetched = 0
+    fail_convs = 0
     for conv in convs:
         cached = db.q1("SELECT COUNT(*) c FROM member WHERE conversation_id=?", (conv["conversation_id"],))["c"]
         if cached and not force:
             continue
-        data = wecom.members(conv["conversation_id"])
+        try:
+            data = wecom.members(conv["conversation_id"])
+        except Exception:
+            if best_effort:
+                fail_convs += 1
+                continue
+            raise
         members = data.get("members") or []
         c = db.conn()
         c.execute("DELETE FROM member WHERE conversation_id=?", (conv["conversation_id"],))
@@ -76,7 +86,7 @@ def refresh_members(cid, force=False):
     if not kp:
         kp = people[:3]
     db.ex("UPDATE customer SET kp=?, updated_at=? WHERE id=?", (db.jdump(kp), db.now(), cid))
-    return {"kp": kp, "member_count": len(people), "fetched_convs": fetched}
+    return {"kp": kp, "member_count": len(people), "fetched_convs": fetched, "failed_convs": fail_convs}
 
 
 def customer_members(cid):
