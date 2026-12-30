@@ -432,6 +432,7 @@ svg text{font-family:"Noto Sans SC","DM Sans",sans-serif}
       <a class="nav-item" data-route="/architecture" href="#/architecture"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>技术架构与实现</a>
       <a class="nav-item" data-route="/deploy" href="#/deploy"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>封装与分发</a>
       <a class="nav-item" data-route="/fields" href="#/fields"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>客户信息字段规范</a>
+      <a class="nav-item" data-route="/enhance" href="#/enhance"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>增强设计 · 优化与新增功能</a>
       <div class="nav-label">界面原型</div>
       <a class="nav-item" data-route="/dashboard" href="#/dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></svg>工作台总览</a>
       <a class="nav-item" data-route="/customers" href="#/customers"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>客户列表</a>
@@ -591,6 +592,7 @@ const META = {
   '/architecture': ['设计方案','技术架构与实现'],
   '/deploy': ['设计方案','封装与分发'],
   '/fields': ['设计方案','客户信息字段规范'],
+  '/enhance': ['设计方案','增强设计'],
   '/dashboard': ['界面原型','工作台总览'],
   '/customers': ['界面原型','客户列表'],
   '/customer': ['界面原型','客户 360'],
@@ -679,7 +681,7 @@ function render(){
   const path = raw.split('?')[0];
   const key = META[path] ? path : '/design';
   const fn = ({
-    '/design': vDesign, '/modules': vModules, '/architecture': vArchitecture, '/deploy': vDeploy, '/fields': vFields,
+    '/design': vDesign, '/modules': vModules, '/architecture': vArchitecture, '/deploy': vDeploy, '/fields': vFields, '/enhance': vEnhance,
     '/dashboard': vDashboard, '/customers': vCustomers, '/customer': vCustomer, '/requirements': vRequirements,
     '/competitor': vCompetitor, '/sentiment': vSentiment, '/setup': vSetup
   })[key];
@@ -723,7 +725,8 @@ function vDesign(){
     {no:'05', t:'客户情绪分析', ic:IC.smile, c:'#C4320A', bg:'#FEECEB', d:'消息级情绪打标 → 日级情绪指数 → 客户情绪曲线，识别拐点与负面话题。', out:'情绪预警'},
     {no:'06', t:'健康分与预警', ic:IC.heart, c:'#087443', bg:'#E8F8F0', d:'情绪、响应、实施状态、活跃、竞品、满意度六因子合成健康分，统一预警中心。', out:'风险客户排行'},
     {no:'07', t:'会话洞察', ic:IC.chat, c:'#3451B2', bg:'#EEF3FF', d:'每日群聊摘要、客户周报、AI 追问问答，5 分钟读完一个客户的一天。', out:'每日摘要 / 周报'},
-    {no:'08', t:'系统管理', ic:IC.gear, c:'#475069', bg:'#EEF0F6', d:'客户导入、群绑定、同步任务、词库配置、权限与审计，保证数据持续可用。', out:'配置与审计'}
+    {no:'08', t:'系统管理', ic:IC.gear, c:'#475069', bg:'#EEF0F6', d:'客户导入、群绑定、同步任务、词库配置、权限与审计，保证数据持续可用。', out:'配置与审计'},
+    {no:'09', t:'行动闭环', ic:IC.check, c:'#0F766E', bg:'#E6F7F5', d:'我的待办、需求状态机与 SLA 超期；客户说「好了」自动建议关闭；一键交接卡与客户周报导出。', out:'待办 / 交接卡 / 周报'}
   ];
   const principles = [
     {t:'证据可溯源', d:'每条判断都绑定原始消息与时间，一键点回原话核实，不做黑盒结论。'},
@@ -737,7 +740,7 @@ function vDesign(){
     <h1>客户洞察分析系统</h1>
     <p class="hsub">从企业微信聊天记录里，读懂每一个客户。<br>需求、情绪、竞品与风险，让实施顾问每天 5 分钟看清「谁要出事、要什么、在跟谁比」。</p>
     <div class="stats">
-      <div class="stat"><b>8</b><span>功能模块</span></div>
+      <div class="stat"><b>9</b><span>功能模块</span></div>
       <div class="stat"><b>6</b><span>层数据管道</span></div>
       <div class="stat"><b>7</b><span>个界面原型</span></div>
       <div class="stat"><b>4</b><span>周 MVP 落地</span></div>
@@ -794,7 +797,7 @@ function vDesign(){
   </div>
 
   <div class="sec">
-    <div class="sec-head"><span class="sec-no">03</span><h2>功能地图：8 大模块</h2><p>每个模块都按「输入 → 处理 → 输出」闭环设计</p></div>
+    <div class="sec-head"><span class="sec-no">03</span><h2>功能地图：9 大模块</h2><p>每个模块都按「输入 → 处理 → 输出」闭环设计</p></div>
     <div class="grid g12">
       ${mods.map(m=>`<div class="card flat c3 mod">
         <div class="m-top"><div class="m-ico" style="background:${m.bg};color:${m.c}"><svg viewBox="0 0 24 24">${m.ic}</svg></div><span class="mod-no">${m.no}</span></div>
@@ -803,6 +806,7 @@ function vDesign(){
         <div class="m-out">输出 · <b>${m.out}</b></div>
       </div>`).join('')}
     </div>
+    <div class="note" style="margin-top:12px">另有 <b>4 个方案级优化</b>（数据可信度 · 团队汇总 · 成本分级 · 准确率度量）和 <b>11 个增强功能</b>（4 P0 / 4 P1 / 3 P2）→ <a href="#/enhance" style="color:var(--brand);font-weight:600">查看「增强设计」→</a></div>
   </div>
 
   <div class="sec">
@@ -1155,7 +1159,9 @@ function vArchitecture(){
     ['第 1–2 周','MVP','wecom-local 采集 · 群名识别客户 & 多群合并 · 客户列表 / 客户 360 · 基础情绪规则', '#3B5BDB'],
     ['第 3–4 周','需求闭环','LLM 需求抽取 · 需求中心 · 优化需求池 · 每日群聊摘要', '#0E9F8E'],
     ['第 5–6 周','风险预警','竞品雷达 · 情绪预警 · 健康分 · 企微 / 飞书推送', '#F59E0B'],
-    ['第 7–8 周','增强','优化需求聚类周报 · AI 问答 · 多人权限 · 人工反馈校准', '#7A5AF8']
+    ['第 7–8 周','增强','优化需求聚类周报 · AI 问答 · 多人权限 · 人工反馈校准', '#7A5AF8'],
+    ['第 9–10 周','闭环','我的待办 · 需求闭环 · 群成员异动 · 回复助手 · 交接 & 周报导出', '#E5484D'],
+    ['第 11–12 周','团队与质量','团队汇总模式 · 准确率看板 · 培训记录回填 CRM · 续费风险 · 竞品话术库', '#0E9F8E']
   ];
   return `
   <div class="page-head">
@@ -1196,7 +1202,7 @@ function vArchitecture(){
   </div>
 
   <div class="sec">
-    <div class="sec-head"><span class="sec-no">03</span><h2>核心数据模型</h2><p>9 张表撑起全部核心功能</p></div>
+    <div class="sec-head"><span class="sec-no">03</span><h2>核心数据模型</h2><p>9 张核心表 · 增强设计再加 6 张（见「增强设计」页）</p></div>
     <div class="card" style="padding:6px 18px 10px">
       <div class="tbl-wrap">
       <table class="tbl">
@@ -1319,6 +1325,7 @@ function vArchitecture(){
           <li><b>人审回流</b>：确认 / 忽略 / 改标 → 成为 few-shot 样例与评测集</li>
           <li><b>换模型先评测</b>：50 条人工标注黄金集回归（准确率 / 召回 / 单客户成本）后再切换</li>
           <li><b>成本参考</b>：86 客户全量 ≈ 218 次调用 ≈ ¥6；每日增量 &lt; ¥1</li>
+          <li><b>预算与分级</b>：按客户等级分级调用（S 每天 · A 隔天 · B/C 每周）；每月 token 预算上限，到顶自动降级规则模式</li>
         </ul>
       </div>
     </div>
@@ -1355,7 +1362,7 @@ function vArchitecture(){
   </div>
 
   <div class="sec">
-    <div class="sec-head"><span class="sec-no">07</span><h2>迭代路线</h2><p>8 周，4 个里程碑</p></div>
+    <div class="sec-head"><span class="sec-no">07</span><h2>迭代路线</h2><p>12 周，6 个里程碑</p></div>
     <div class="grid g12">
       ${roadmap.map((r,i)=>`<div class="card flat c3" style="border-top:3px solid ${r[3]}">
         <div class="pain-num" style="color:${r[3]}">${r[0]}</div>
@@ -1375,7 +1382,7 @@ function vDeploy(){
     ['02','连接本机企微','已完成','green','安装包已带 wecom-local v0.1.1 sidecar，无需另装；点「检测连接」读取本机会话列表。','发现 962 个会话 · 登录账号 黄嘉俊（六组）'],
     ['03','识别客户','待确认','amber','扫描群名 → 678 个领星群 → 按 ID 合并成 86 家客户，2 组待确认合并。','预览客户列表 · 处理待确认 →'],
     ['04','配置模型 API','待配置','indigo','选提供商（豆包 / DeepSeek / OpenAI / 通义千问 / 自定义），填 Base URL、API Key，点「测试连接」。','可先跳过；不配模型也能采集与做规则分析'],
-    ['05','立即同步','待开始','gray','拉取 86 个客户群的今日消息（并发 8 路），进入分析队列。','预计 40 秒 · 完成后自动进工作台']
+    ['05','立即同步','待开始','gray','拉取 86 个客户群的今日消息（并发 8 路），进入分析队列。','S 级先跑（约 1 分钟）· 其余夜间分批']
   ];
   const bundles = [
     ['macOS · Apple 芯片','LX-CustomerInsight-1.0.0-macos-arm64.dmg','约 58 MB · 已签名 / 公证'],
@@ -1486,9 +1493,9 @@ function vDeploy(){
         <div class="kv"><span>数据归属</span><b>每个人只分析自己群里的事，库在本地</b></div>
         <div class="kv"><span>部署成本</span><b>零服务器、零运维、零账号体系</b></div>
         <div class="kv"><span>模型成本</span><b>各自配自己的 Key，费用自己看得见</b></div>
-        <div class="kv"><span>升级路径</span><b>需要团队共享时再加轻量云端同步（可选）</b></div>
+        <div class="kv"><span>升级路径</span><b>团队汇总模式：共享库 / 加密汇总包 / 飞书多维表格（见「增强设计」页）</b></div>
         <div class="divider"></div>
-        <div class="note">代价是：同事之间不共享客户库。需要协同的部分（客户等级、需求池、周报）用「配置包 + 导出」或后续云端同步解决。</div>
+        <div class="note">代价是：同事之间不共享客户库。需要协同的部分（客户等级、需求池、周报）用「配置包 + 导出」解决；主管要看全组 → 团队汇总模式 A / B / C（共享库 · 加密汇总包 · 飞书多维表格，见「增强设计」页）。</div>
       </div>
     </div>
   </div>
@@ -1742,6 +1749,246 @@ function vFields(){
   `;
 }
 /* ============================================================
+   6.5 VIEW: 增强设计（4 个优化 + 11 个新增功能）
+============================================================ */
+function vEnhance(){
+  const feats = [
+    ['P0','red','我的待办 & 需求闭环','待确认 → 已确认 → 处理中 → 已完成 / 不做；客户说「好了、解决了」自动建议关闭对应需求；建议动作一键转待办；SLA 超期提醒','需求卡 + 人工操作','新建「我的待办」页 · 工作台'],
+    ['P0','red','群成员异动监控','关键 KP 退群、老板退群、陌生人进群、群人数骤变 → 流失 / 竞品介入的早期信号','wecom-local 群成员 diff','客户 360 时间线 · 预警中心'],
+    ['P0','red','回复助手（知识库联动）','客户提问 → 匹配《领星ERP实施知识库》SOP + 相似历史处理 → 给出答复草稿，一键复制（不自动发群）','群消息 + 飞书知识库','客户 360 · 回复浮窗'],
+    ['P0','red','一键交接 & 客户周报导出','换顾问自动生成交接卡；客户周报 / 月报导出 PDF 或飞书文档','客户 360 汇总数据','客户 360 右上角「导出」'],
+    ['P1','amber','全局语义搜索','「谁提过海外仓 / 利润报表」按原话搜，跨客户、可按发言人 / 时间筛','消息全文 + embedding','顶栏搜索框'],
+    ['P1','amber','培训实施记录自动归档','培训日程 + 会议纪要 → 自动生成培训记录 → 确认后回填销售易 CRM','飞书日程 / 妙记 + 群聊','新页 · 数据接入'],
+    ['P1','amber','续费风险清单','健康分 × 合同到期时间 → 优先续约客户排行','健康分 + 到期日','工作台卡片'],
+    ['P1','amber','竞品对比话术库','竞品信号 L2 以上自动弹出对比话术、案例与升级建议','竞品词库 + 知识库','竞品雷达 · 客户 360'],
+    ['P2','gray','飞书妙记接入','线下培训 / 会议的纪要作为第二信源，不只靠群聊','飞书妙记','数据接入'],
+    ['P2','gray','英文消息支持','跨境客户英文消息正常抽取与翻译展示','模型多语言能力','全局'],
+    ['P2','gray','企微卡片推送','P0 预警推到企微 / 飞书手机端，卡片上直接点确认 / 忽略','预警中心','通知']
+  ];
+  const tables2 = [
+    ['data_freshness','conversation_id · last_sync_at · msg_cnt_30d · parsed_ratio','每个群的数据新鲜度与解析完整度（优化 01）'],
+    ['todo','id · customer_id · requirement_id · title · owner · due_at · status · source','我的待办与需求闭环'],
+    ['group_member_event','id · conversation_id · event · member_role · occurred_at · severity','群成员异动事件'],
+    ['reply_draft','id · customer_id · question_msg_id · kb_refs · draft · status · confidence','回复助手草稿与知识库引用'],
+    ['accuracy_review','id · target_type · target_id · verdict · reviewer · reviewed_at','每周抽样复核记录'],
+    ['prompt_version','id · name · version · change_note · effective_at · accuracy','提示词版本与准确率']
+  ];
+  const metrics = [
+    ['需求遗漏率','↓ 50%','抽查漏掉的需求数 / 全部需求数'],
+    ['P0 预警提前','≥ 2 天','预警时间 vs 客户投诉 / 退群时间'],
+    ['周报耗时','2 小时 → 10 分钟','顾问自报'],
+    ['数据新鲜度','≥ 95% 客户 24h 内同步','data_freshness 统计'],
+    ['需求抽取准确率','precision ≥ 85%','每周 20 条抽样复核'],
+    ['产品需求单','≥ 12 条 / 月','飞书需求单提交量']
+  ];
+  const risks = [
+    ['wecom-local 随企微升级失效','采集中断','采集做适配层（可换源）；备选企业微信会话内容存档（企业授权）；启动 doctor 自检；降级为手动导入'],
+    ['模型 API 波动 / 涨价','分析失败、成本超支','主备模型切换、429 退避；预算上限 + 规则降级'],
+    ['外发数据合规','客户敏感信息外泄','手机号 / 微信号 / 金额发送前打码；「禁发字段」开关；可只配本地模型'],
+    ['单机数据在个人电脑','离职 / 换机丢数据','一键导出加密备份包；团队汇总模式 A / B / C'],
+    ['误判导致误报疲劳','顾问不信任','置信度门槛 + 待确认队列 + 误报反馈 + 准确率看板']
+  ];
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">设计方案 · 增强设计</div>
+      <h1>4 个优化 + 11 个新功能：把洞察变成行动</h1>
+      <p class="sub">总览评审后补进方案：补上数据可信度、团队视图、成本分级、准确率度量 4 个漏洞，再加 11 个直接帮顾问干活的功能。</p>
+    </div>
+    <div class="head-actions"><span class="badge indigo">v1.1 增补</span><span class="badge gray">2026-12-30</span></div>
+  </div>
+
+  <div class="sec" style="margin-top:6px">
+    <div class="sec-head"><span class="sec-no">01</span><h2>4 个方案级优化</h2><p>不改主干，把不牢的地方补上</p></div>
+    <div class="grid g12">
+      <div class="card c6">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="pain-num">优化 01</span><span class="badge amber">数据可信度</span></div>
+        <h4 style="margin:0 0 6px;font-size:14px;font-weight:800">不再把「没数据」当「没说话」</h4>
+        <p style="font-size:12px;color:var(--ink2);line-height:1.7;margin:0 0 8px"><b>问题：</b>健康分里「7 天无互动 = 沉默预警」，但 wecom-local 漏采、企微没同步、换电脑都会造成空数据，沉默被误报。</p>
+        <ul style="font-size:12px;color:var(--ink2);line-height:1.8;margin:0;padding-left:16px">
+          <li>每个客户、每个群带<b>数据新鲜度</b>：最近同步时间 · 近 30 天消息数 · 解析完整度</li>
+          <li>同步超过 24 小时或消息数 = 0 → 健康分不打「沉默」分，改标「数据缺失 · 待确认」，不触发预警</li>
+          <li>消息类型矩阵：文本 / 引用 正常解析；图片 · 语音 · 文件 · 撤回 标「未解析」，不参与情绪判定</li>
+        </ul>
+        <div class="note" style="margin-top:10px">落在：客户列表（数据新鲜度列 +「数据过期」筛选）· 客户 360 页头徽标 · 健康分因子说明 · 字段规范 data_freshness</div>
+      </div>
+
+      <div class="card c6">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="pain-num">优化 02</span><span class="badge violet">团队视图</span></div>
+        <h4 style="margin:0 0 6px;font-size:14px;font-weight:800">团队汇总模式：让主管看到全组</h4>
+        <p style="font-size:12px;color:var(--ink2);line-height:1.7;margin:0 0 8px"><b>问题：</b>单机版每人一份 SQLite、互不干扰，主管看不到全组风险排行与团队健康分布。</p>
+        <ul style="font-size:12px;color:var(--ink2);line-height:1.8;margin:0;padding-left:16px">
+          <li><b>A · 轻量共享库</b>：内网一台机器跑 Postgres + API，各顾问客户端指向它（5 人以上推荐）</li>
+          <li><b>B · 加密汇总包</b>：顾问每周导出 .lxcic 加密包 → 主管端导入合并（零运维）</li>
+          <li><b>C · 飞书多维表格</b>：客户 / 需求 / 预警汇总到一张多维表格，主管和产品直接看</li>
+        </ul>
+        <div class="note" style="margin-top:10px">数据模型不变（customer_id 全局唯一），按 owner 字段做数据隔离；单机 MVP 不受影响。</div>
+      </div>
+
+      <div class="card c6">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="pain-num">优化 03</span><span class="badge teal">成本与频率</span></div>
+        <h4 style="margin:0 0 6px;font-size:14px;font-weight:800">不用每天全量跑：频率分级 + 预算上限</h4>
+        <p style="font-size:12px;color:var(--ink2);line-height:1.7;margin:0 0 8px"><b>问题：</b>86 客户 × 30 天全量调用模型，时间和费用都被低估（首轮「40 秒跑完」不现实）。</p>
+        <ul style="font-size:12px;color:var(--ink2);line-height:1.8;margin:0;padding-left:16px">
+          <li>频率分级：S 每天 · A 隔天 · B/C 每周；首次回填 30 天，S 级先跑，其余夜间分批</li>
+          <li>预算：每账号每月 token 预算（默认 ¥200，可调）；到 80% 提醒，100% 自动降级规则模式</li>
+          <li>用量看板：按客户 / 模型 / 天的 token 与费用、耗时、重跑次数</li>
+          <li>预估：86 客户全量约 ¥6 / 天 → 分级后月成本约为全量的 1/4</li>
+        </ul>
+        <div class="note" style="margin-top:10px">落在：设置页「分析调度 · 并发池」新增频率与预算 · 模型 API 卡片显示用量 · 架构 05 服务层调度</div>
+      </div>
+
+      <div class="card c6">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="pain-num">优化 04</span><span class="badge green">质量度量</span></div>
+        <h4 style="margin:0 0 6px;font-size:14px;font-weight:800">准确率度量：有数才能调</h4>
+        <p style="font-size:12px;color:var(--ink2);line-height:1.7;margin:0 0 8px"><b>问题：</b>只有置信度，没有人工复核，无法证明准不准，也没法持续调优。</p>
+        <ul style="font-size:12px;color:var(--ink2);line-height:1.8;margin:0;padding-left:16px">
+          <li>每周抽样 20 条结论人工复核（正确 / 部分正确 / 误报）→ precision / recall 周看板</li>
+          <li>每条结论右上角「误报」一键反馈 → 进反馈队列，成为 few-shot 与评测集</li>
+          <li>prompt_version 表：提示词版本 / 改动说明 / 生效时间 / 该版准确率，支持 A/B</li>
+          <li>阈值自检：误报率超过 15% 自动提示调提示词；置信度低于 0.6 进待确认</li>
+        </ul>
+        <div class="note" style="margin-top:10px">落在：需求中心 · 竞品雷达 · 情绪预警的结论卡 · 设置页「质量与用量」</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">02</span><h2>新增功能蓝图 · 11 个</h2><p>P0 4 个 · P1 4 个 · P2 3 个</p></div>
+    <div class="card" style="padding:8px 18px 10px">
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="width:52px">优先级</th><th style="width:168px">功能</th><th>解决什么</th><th style="width:145px">数据来源</th><th style="width:125px">入口</th></tr></thead>
+        <tbody>
+          ${feats.map(f=>`<tr><td><span class="badge ${f[1]}">${f[0]}</span></td><td><b>${f[2]}</b></td><td style="font-size:12px;color:var(--ink2)">${f[3]}</td><td style="font-size:11.5px;color:var(--ink3)">${f[4]}</td><td style="font-size:12px">${f[5]}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">03</span><h2>P0 详细设计 · 4 个</h2><p>直接补上「行动」这一环</p></div>
+    <div class="grid g12">
+      <div class="card c6">
+        <div class="card-h"><h3>我的待办 & 需求闭环</h3><span class="cap">P0</span></div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:11.5px;margin:4px 0 10px">
+          <span class="chip gray">待确认</span><span class="muted">→</span><span class="chip blue">已确认</span><span class="muted">→</span><span class="chip amber">处理中</span><span class="muted">→</span><span class="chip green">已完成</span><span class="muted">/</span><span class="chip">不做</span>
+        </div>
+        <ul style="font-size:12px;color:var(--ink2);line-height:1.8;margin:0;padding-left:16px">
+          <li>客户说「好了、解决了、可以了」+ 引用需求 → 系统提案「#R-1024 已完成？确认 / 忽略」</li>
+          <li>「建议动作」一键转待办（带负责人、截止时间、SLA）</li>
+          <li>SLA 超期：处理中超过承诺天数 → 进预警中心与晨报</li>
+          <li>字段：todo（id · customer_id · requirement_id · title · owner · due_at · status · source）</li>
+        </ul>
+        <div class="note" style="margin-top:10px">入口：左侧新增「我的待办」页 · 工作台「今日待办」卡片 · 需求中心状态筛选</div>
+      </div>
+
+      <div class="card c6">
+        <div class="card-h"><h3>群成员异动监控</h3><span class="cap">P0</span></div>
+        <div class="tbl-wrap">
+        <table class="tbl" style="font-size:12px">
+          <thead><tr><th>异动</th><th style="width:64px">级别</th><th>动作</th></tr></thead>
+          <tbody>
+            <tr><td>关键 KP 退群 / 老板退群</td><td><span class="badge red">P0</span></td><td>流失预警，主管知会</td></tr>
+            <tr><td>陌生人（非领星）进群</td><td><span class="badge amber">P1</span></td><td>提示「竞品 / 新对接人？」，进待确认</td></tr>
+            <tr><td>顾问退群</td><td><span class="badge amber">P1</span></td><td>提醒组长接管</td></tr>
+            <tr><td>群人数下降 ≥ 20%</td><td><span class="badge amber">P1</span></td><td>关注是否在清退 / 换群</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <ul style="font-size:12px;color:var(--ink2);line-height:1.8;margin:8px 0 0;padding-left:16px">
+          <li>数据：wecom-local members 每次同步做 diff → group_member_event 表</li>
+          <li>展示：客户 360 时间线条目 + 预警中心</li>
+        </ul>
+      </div>
+
+      <div class="card c6">
+        <div class="card-h"><h3>回复助手（知识库联动）</h3><span class="cap">P0</span></div>
+        <ul style="font-size:12px;color:var(--ink2);line-height:1.8;margin:0;padding-left:16px">
+          <li><b>流程：</b>客户提问 → 检索《领星ERP实施知识库》飞书文档 + SOP 片段（向量 + 关键词）→ 生成 3 句以内草稿 + 引用来源 → 顾问修改 → 一键复制</li>
+          <li><b>原则：</b>绝不自动发群；没有命中 SOP 就明说「未找到，建议转产品 / 人工」</li>
+          <li><b>字段：</b>reply_draft（id · question_msg_id · kb_refs · draft · status · confidence）</li>
+        </ul>
+        <div class="note" style="margin-top:10px">入口：客户 360 右侧「回复助手」浮窗；每条草稿带「引用来源」可点回知识库原文</div>
+      </div>
+
+      <div class="card c6">
+        <div class="card-h"><h3>一键交接 & 客户周报导出</h3><span class="cap">P0</span></div>
+        <ul style="font-size:12px;color:var(--ink2);line-height:1.8;margin:0;padding-left:16px">
+          <li><b>交接卡自动内容：</b>客户概况 / KP / 未决需求 / 近 30 天情绪 / 竞品信号 / 踩过的坑（历史需求）</li>
+          <li><b>客户周报：</b>本周新增需求、关闭需求、竞品信号、情绪变化、下周关注</li>
+          <li><b>导出：</b>PDF / 飞书文档链接，一页 A4 能读完</li>
+        </ul>
+        <div class="note" style="margin-top:10px">入口：客户 360 右上角「导出」下拉（交接卡 / 客户周报 / 客户月报）</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">04</span><h2>数据模型增量 · 6 张新表</h2><p>在原 9 张表之上追加，不改已有表结构</p></div>
+    <div class="card" style="padding:8px 18px 10px">
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="width:180px">表</th><th>关键字段</th><th style="width:260px">说明</th></tr></thead>
+        <tbody>
+          ${tables2.map(t=>`<tr><td><b style="font-family:'SF Mono',Menlo,monospace;font-size:12px">${t[0]}</b></td><td style="color:var(--ink2);font-size:12px;font-family:'SF Mono',Menlo,monospace">${t[1]}</td><td style="color:var(--ink3);font-size:12px">${t[2]}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">05</span><h2>成功指标 & 风险清单</h2><p>怎么算有用，哪里可能翻车</p></div>
+    <div class="grid g12">
+      <div class="card c6" style="padding:8px 18px 10px">
+        <div class="card-h" style="padding:10px 4px 0"><h3>成功指标 · 上线 3 个月后看</h3><span class="cap">验收标准</span></div>
+        <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th style="width:110px">指标</th><th style="width:130px">目标</th><th>怎么量</th></tr></thead>
+          <tbody>
+            ${metrics.map(m=>`<tr><td><b>${m[0]}</b></td><td style="font-size:12px;color:var(--brand);font-weight:700">${m[1]}</td><td style="font-size:12px;color:var(--ink2)">${m[2]}</td></tr>`).join('')}
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="card c6" style="padding:8px 18px 10px">
+        <div class="card-h" style="padding:10px 4px 0"><h3>风险与依赖</h3><span class="cap">提前想好兜底</span></div>
+        <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th style="width:120px">风险</th><th style="width:82px">影响</th><th>应对</th></tr></thead>
+          <tbody>
+            ${risks.map(r=>`<tr><td style="font-size:12px"><b>${r[0]}</b></td><td style="font-size:11.5px;color:var(--ink3)">${r[1]}</td><td style="font-size:12px;color:var(--ink2)">${r[2]}</td></tr>`).join('')}
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">06</span><h2>排期增补 · 原 8 周之后</h2><p>先把闭环跑起来，再做团队与质量</p></div>
+    <div class="grid g12">
+      <div class="card flat c4" style="border-top:3px solid #E5484D">
+        <div class="pain-num">第 9–10 周 · 闭环</div>
+        <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-top:6px">我的待办 / 需求闭环<br>群成员异动<br>回复助手<br>交接卡 & 客户周报导出</div>
+      </div>
+      <div class="card flat c4" style="border-top:3px solid #0E9F8E">
+        <div class="pain-num">第 11–12 周 · 团队与质量</div>
+        <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-top:6px">团队汇总模式 A / B / C<br>准确率看板<br>培训记录回填 CRM<br>续费风险 · 竞品话术库</div>
+      </div>
+      <div class="card flat c4" style="border-top:3px solid #8A93AA">
+        <div class="pain-num">再往后 · 按需</div>
+        <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-top:6px">飞书妙记接入<br>英文消息支持<br>企微卡片推送<br>权限与审计</div>
+      </div>
+    </div>
+    <div class="note" style="margin-top:12px">口径统一：客户列表标注「原型演示 8 条样本」，与「86 家客户」的目标口径区分开。</div>
+  </div>
+  `;
+}
+
+/* ============================================================
    8. VIEW: 工作台总览
 ============================================================ */
 function vDashboard(){
@@ -1929,7 +2176,7 @@ function vCustomers(){
     <div>
       <div class="eyebrow">界面原型 · 02</div>
       <h1>客户列表</h1>
-      <p class="sub">86 家客户的健康、情绪、需求与竞品信号一屏尽览。</p>
+      <p class="sub">86 家客户的健康、情绪、需求与竞品信号一屏尽览（原型演示 8 条样本）。</p>
     </div>
     <div class="head-actions">
       <button class="btn" onclick="openImportModal()">⇪ 导入实施状态</button>
