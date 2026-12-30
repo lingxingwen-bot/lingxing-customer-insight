@@ -1,0 +1,2930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>领星ERP · 客户洞察分析系统 — 设计方案与界面原型</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;600;700;800;900&family=DM+Sans:wght@500;600;700;800&display=swap">
+<style>
+:root{
+  --bg:#F3F5FA; --surface:#fff; --ink:#0D1526; --ink2:#46506A; --ink3:#8A93AA;
+  --line:#E6E9F2; --line2:#EEF0F7;
+  --brand:#3B5BDB; --brand2:#4C6FFF; --brand-soft:#EEF1FF;
+  --violet:#7A5AF8; --teal:#0E9F8E; --green:#12B76A; --amber:#F59E0B; --red:#E5484D;
+  --grad:linear-gradient(135deg,#4C6FFF 0%,#7A5AF8 100%);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;padding:0}
+::selection{background:rgba(76,111,255,.18)}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#CBD3E3;border-radius:8px}
+.num{font-family:"DM Sans","Noto Sans SC",sans-serif;font-feature-settings:"tnum";letter-spacing:-.01em}
+svg text{font-family:"Noto Sans SC","DM Sans",sans-serif}
+.muted{color:var(--ink3)}
+
+/* ===== Shell ===== */
+.app{display:flex;min-height:100vh}
+.sidebar{width:252px;flex:0 0 252px;height:100vh;position:sticky;top:0;display:flex;flex-direction:column;padding:22px 14px 14px;color:#A9B3CC;overflow-y:auto;
+  background:radial-gradient(520px 320px at -20% 0%,rgba(76,111,255,.38),transparent 62%),radial-gradient(420px 300px at 115% 12%,rgba(122,90,248,.24),transparent 60%),linear-gradient(180deg,#0B1222 0%,#0D1730 100%)}
+.sidebar::-webkit-scrollbar{width:0}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 16px}
+.brand-mark{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#5B7CFF,#7A5AF8);display:grid;place-items:center;box-shadow:0 6px 18px -4px rgba(90,110,255,.55);flex:none}
+.brand-mark svg{width:20px;height:20px;color:#fff}
+.brand-txt b{display:block;color:#fff;font-size:15px;font-weight:800;letter-spacing:.01em;line-height:1.25}
+.brand-txt span{display:block;font-size:10.5px;color:#7E89A6;margin-top:2px;letter-spacing:.02em}
+.nav-label{font-size:10.5px;font-weight:700;letter-spacing:.16em;color:#5C6886;padding:14px 12px 6px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;font-size:13px;color:#A9B3CC;margin:1px 0;transition:.15s;border:1px solid transparent}
+.nav-item svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;opacity:.9}
+.nav-item:hover{background:rgba(255,255,255,.05);color:#E8ECF8}
+.nav-item.active{background:linear-gradient(90deg,rgba(76,111,255,.3),rgba(76,111,255,.07));color:#fff;border-color:rgba(110,135,255,.34)}
+.side-foot{margin-top:auto;padding-top:14px}
+.sync-card{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);border-radius:13px;padding:11px 12px;font-size:11.5px;line-height:1.45}
+.sync-line{display:flex;align-items:center;gap:6px;color:#E6EBF9;font-weight:600;font-size:12px}
+.pulse{width:7px;height:7px;border-radius:50%;background:#34D399;box-shadow:0 0 0 3px rgba(52,211,153,.16);animation:pulse 2.2s infinite;flex:none}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.3)}50%{box-shadow:0 0 0 5px rgba(52,211,153,0)}}
+.sync-meta{color:#7E89A6;margin-top:3px}
+.side-user{display:flex;align-items:center;gap:10px;padding:14px 8px 2px}
+.side-user b{display:block;color:#E9EDF9;font-size:12.5px}
+.side-user span{display:block;color:#7E89A6;font-size:11px}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#5B7CFF,#7A5AF8);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;height:62px;padding:0 32px;background:rgba(243,245,250,.86);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(226,230,241,.7)}
+.crumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink3)}
+.crumb i{font-style:normal;color:#C3CADA}
+.crumb b{color:var(--ink);font-weight:600}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.search{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px 0 12px;background:#fff;border:1px solid var(--line);border-radius:11px;width:280px;color:var(--ink3);font-size:12.5px}
+.search svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none}
+.search kbd{margin-left:auto;font-family:inherit;font-size:10.5px;color:#97A0B5;background:#F2F4FA;border:1px solid #E4E8F2;border-radius:5px;padding:1px 5px}
+.range{height:36px;padding:0 12px;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:11px;font-size:12.5px;color:var(--ink2);white-space:nowrap}
+.range svg{width:12px;height:12px;stroke:var(--ink3);fill:none;stroke-width:2}
+.bell{width:36px;height:36px;background:#fff;border:1px solid var(--line);border-radius:11px;display:grid;place-items:center;position:relative}
+.bell svg{width:16px;height:16px;stroke:var(--ink2);fill:none;stroke-width:1.8}
+.bell i{position:absolute;top:8px;right:9px;width:6px;height:6px;border-radius:50%;background:var(--red);border:1.5px solid #fff}
+.view{width:100%;max-width:1440px;margin:0 auto;padding:26px 32px 64px}
+
+/* ===== Common ===== */
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:18px;flex-wrap:wrap}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--brand);text-transform:uppercase;margin-bottom:6px}
+.page-head h1{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin:0}
+.page-head .sub{margin:6px 0 0;color:var(--ink2);font-size:13px;max-width:760px}
+.head-actions{display:flex;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.soft{background:var(--brand-soft);border-color:#DCE4FF;color:var(--brand)}
+.btn.sm{height:28px;padding:0 10px;font-size:11.5px;border-radius:8px}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(15,23,42,.03),0 16px 40px -30px rgba(15,23,42,.18);padding:20px 22px}
+.card.flat{box-shadow:none}
+.card.tight{padding:16px 18px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.card-h h3{margin:0;font-size:14.5px;font-weight:700}
+.card-h .cap{font-size:11.5px;color:var(--ink3);white-space:nowrap}
+.card-h .more{font-size:11.5px;color:var(--brand);font-weight:600;cursor:pointer}
+
+.grid{display:grid;gap:16px}
+.g12{grid-template-columns:repeat(12,minmax(0,1fr))}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c9{grid-column:span 9}.c12{grid-column:span 12}
+
+.chip{display:inline-flex;align-items:center;padding:1.5px 8px;border-radius:6px;font-size:11px;font-weight:500;background:#F1F3F9;color:#4B5670;border:1px solid #E8EBF4;white-space:nowrap}
+.chip.blue{background:#EEF3FF;color:#3451B2;border-color:#DCE6FF}
+.chip.violet{background:#F2EEFF;color:#5B34D6;border-color:#E6DEFF}
+.chip.teal{background:#E6F7F5;color:#0A7F7C;border-color:#CDEFEA}
+.chip.amber{background:#FFF3E0;color:#B45309;border-color:#FFE2BC}
+.chip.red{background:#FEECEB;color:#C4320A;border-color:#FFD5D1}
+.chip.green{background:#E8F8F0;color:#087443;border-color:#C7F0DA}
+.fbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}
+.flab{font-size:11px;color:var(--ink3);flex:none;width:46px;letter-spacing:.02em}
+.fchip{cursor:pointer;transition:.12s;user-select:none}
+.fchip:hover{background:#E7ECFB;border-color:#D5DEF9;color:var(--ink)}
+.fchip.on{background:#0D1526;color:#fff;border-color:#0D1526}
+
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;line-height:18px;white-space:nowrap}
+.badge.gold{background:#FFF4DC;color:#B54708}
+.badge.indigo{background:#EEF1FF;color:#3B5BDB}
+.badge.green{background:#E8F8F0;color:#087443}
+.badge.amber{background:#FFF2E0;color:#B54708}
+.badge.red{background:#FEECEB;color:#C4320A}
+.badge.gray{background:#F1F3F9;color:#5A6478}
+.badge.violet{background:#F1EDFF;color:#5B34D6}
+.badge.teal{background:#E6F7F5;color:#0A7F7C}
+
+.grade{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;font-size:11.5px;font-weight:800;color:#fff;font-family:"DM Sans",sans-serif;flex:none}
+.grade.S{background:linear-gradient(135deg,#F7B93E,#E8840C)}
+.grade.A{background:linear-gradient(135deg,#5B7CFF,#3B5BDB)}
+.grade.B{background:linear-gradient(135deg,#34B3A0,#0E9F8E)}
+.grade.C{background:#A3ACC0}
+.grade.lg{width:30px;height:30px;border-radius:9px;font-size:15px}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.kpi{padding:16px 18px 18px;border-radius:16px;position:relative;overflow:hidden}
+.k-top{display:flex;justify-content:space-between;align-items:center;color:var(--ink3);font-size:12px;font-weight:600}
+.k-ico{width:28px;height:28px;border-radius:9px;display:grid;place-items:center}
+.k-ico svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.k-num{font-size:30px;font-weight:800;margin-top:6px;letter-spacing:-.03em;line-height:1.1}
+.k-num small{font-size:12.5px;color:var(--ink3);font-weight:600;margin-left:3px}
+.k-foot{font-size:11.5px;color:var(--ink3);margin-top:5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.k-spark{position:absolute;right:14px;bottom:14px;opacity:.92}
+.delta{font-weight:700;font-size:11.5px}
+.delta.up{color:#0E9F6E}.delta.down{color:#E5484D}
+
+/* Tables */
+.tbl-wrap{overflow-x:auto;margin:0 -4px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font-size:11px;color:var(--ink3);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;letter-spacing:.02em}
+.tbl td{padding:11px 10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.tbl tbody tr:last-child td{border-bottom:0}
+.tbl tbody tr{transition:.12s}
+.tbl tbody tr:hover{background:#F8FAFF}
+.tbl tbody tr.link{cursor:pointer}
+.tbl .r{text-align:right}
+
+.cust{display:flex;gap:10px;align-items:center;min-width:180px}
+.c-ava{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff;flex:none;letter-spacing:.02em}
+.c-name{font-weight:700;font-size:13px;line-height:1.3}
+.c-id{font-size:11px;color:var(--ink3);margin-top:1px;font-family:"DM Sans",sans-serif}
+.health{display:flex;align-items:center;gap:8px;min-width:112px}
+.h-track{width:54px;height:6px;border-radius:6px;background:#EDF0F7;overflow:hidden;flex:none}
+.h-fill{height:100%;border-radius:6px}
+.health b{font-size:13px;font-weight:800;min-width:22px}
+
+/* Bars */
+.hbar{display:flex;align-items:center;gap:10px;font-size:12.5px;margin:9px 0}
+.hbar .lb{width:88px;flex:none;color:var(--ink2)}
+.hbar .tr{flex:1;height:8px;border-radius:8px;background:#EEF1F8;overflow:hidden}
+.hbar .fl{height:100%;border-radius:8px}
+.hbar b{width:26px;text-align:right;font-weight:700;font-size:12.5px}
+
+/* Feed */
+.feed{display:flex;gap:10px;padding:11px 0;border-bottom:1px dashed var(--line)}
+.feed:last-child{border-bottom:0;padding-bottom:0}
+.feed .ft-dot{width:8px;height:8px;margin-top:6px;border-radius:50%;flex:none}
+.feed .ft{font-size:12.5px;line-height:1.5}
+.feed .ft b{font-weight:700}
+.feed .fm{font-size:11px;color:var(--ink3);margin-top:2px}
+
+/* Tabs / segmented */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:6px 0 18px}
+.tab{padding:9px 14px;font-size:13px;color:var(--ink3);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab.active{color:var(--brand);border-color:var(--brand)}
+.tab .cnt{font-size:10.5px;background:#EEF1FF;color:var(--brand);border-radius:6px;padding:0 6px;font-weight:700}
+.seg{display:inline-flex;background:#EBEEF6;border-radius:12px;padding:3px;gap:2px}
+.seg button{padding:6px 16px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+
+/* Quote & signal */
+.quote{margin:0;padding:8px 12px;background:#F7F8FC;border-left:3px solid #C9D2EE;border-radius:6px;font-size:12.5px;color:#33405C;line-height:1.55}
+.sig{border:1px solid var(--line);border-radius:15px;padding:14px 16px;margin-bottom:10px;background:#fff}
+.sig-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.sig-h .who{font-weight:700;font-size:13px}
+.sig .ai{background:#F3F6FF;border:1px solid #E0E8FF;border-radius:10px;padding:8px 11px;font-size:12px;color:#2E4290;line-height:1.55;margin-top:8px}
+.sig-meta{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--ink3);margin-top:8px;flex-wrap:wrap}
+
+/* Kanban */
+.kan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.kan-col{background:#EDF0F7;border-radius:16px;padding:10px}
+.kan-h{display:flex;align-items:center;gap:8px;padding:6px 6px 10px;font-size:12.5px;font-weight:700}
+.kan-h .n{background:#fff;border-radius:7px;padding:0 7px;font-size:11px;color:var(--ink3);font-family:"DM Sans",sans-serif}
+.kcard{background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:8px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.kcard:last-child{margin-bottom:0}
+.kcard .k-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.kcard h4{margin:0;font-size:12.8px;font-weight:700;line-height:1.45}
+.kcard .quote{margin:8px 0;font-size:11.5px}
+.kcard .k-meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ink3);gap:6px}
+
+/* Donut / ring */
+.donut{position:relative;display:grid;place-items:center}
+.donut svg{display:block}
+.dn-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.dn-center b{font-size:26px;font-weight:800;line-height:1.1}
+.dn-center span{font-size:11px;color:var(--ink3)}
+.legend{display:flex;flex-direction:column;gap:9px;font-size:12px;color:var(--ink2)}
+.legend .lg{display:flex;align-items:center;gap:8px}
+.legend .sw{width:8px;height:8px;border-radius:3px;flex:none}
+.legend b{margin-left:auto;font-weight:700;color:var(--ink)}
+.ring{position:relative;display:grid;place-items:center;flex:none}
+.ring svg{display:block}
+.ring-txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-txt b{font-size:24px;font-weight:800;line-height:1.1}
+.ring-txt span{font-size:10.5px;color:var(--ink3)}
+
+/* Doc */
+.doc{max-width:1180px}
+.doc p{color:var(--ink2);font-size:13.5px;margin:0 0 10px}
+.doc ul{margin:0;padding-left:18px;color:var(--ink2);font-size:13px}
+.doc li{margin:4px 0}
+.sec{margin:40px 0 0}
+.sec:first-child{margin-top:0}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.sec-no{font-family:"DM Sans";font-size:12px;font-weight:800;color:var(--brand);letter-spacing:.08em}
+.sec-head h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em}
+.sec-head p{margin:0;font-size:12.5px;color:var(--ink3)}
+.lead{font-size:14px;color:var(--ink2);line-height:1.7}
+
+.code{background:#0D1526;color:#C7D2F0;font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:11.8px;line-height:1.65;border-radius:14px;padding:16px 18px;overflow-x:auto;white-space:pre;margin:0}
+.code .k{color:#7DD3FC}.code .s{color:#86EFAC}.code .n{color:#FCD34D}.code .c{color:#64748B}
+
+/* Hero */
+.hero{position:relative;overflow:hidden;border-radius:24px;padding:42px 44px 38px;color:#fff;background:linear-gradient(120deg,#0B1222 0%,#132352 55%,#243B8F 100%);margin-bottom:18px}
+.hero::before{content:"";position:absolute;right:-120px;top:-160px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(122,90,248,.55),transparent 65%);filter:blur(10px);pointer-events:none}
+.hero::after{content:"";position:absolute;right:120px;bottom:-200px;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(76,111,255,.5),transparent 65%);pointer-events:none}
+.hero .kicker{font-size:11.5px;letter-spacing:.16em;font-weight:700;color:#9FB4FF;text-transform:uppercase}
+.hero h1{font-size:40px;line-height:1.15;font-weight:900;letter-spacing:-.02em;margin:12px 0 10px}
+.hero .hsub{font-size:15px;color:#C6D2F2;max-width:600px;margin:0 0 28px;line-height:1.7}
+.hero .stats{display:flex;gap:34px;position:relative;z-index:2;flex-wrap:wrap}
+.hero .stat b{display:block;font-size:28px;font-weight:800;font-family:"DM Sans"}
+.hero .stat span{font-size:12px;color:#9FB4FF}
+.hero-card{position:absolute;right:40px;top:50%;transform:translateY(-50%);width:270px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:14px 16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:2}
+.hc-top{display:flex;justify-content:space-between;font-size:11px;color:#A9BCF5;letter-spacing:.05em;margin-bottom:8px}
+.hc-item{padding:8px 0;border-top:1px dashed rgba(255,255,255,.14)}
+.hc-item b{display:block;font-size:12.5px;color:#fff;font-weight:700}
+.hc-item span{font-size:11px;color:#B7C5F0}
+
+/* Pain cards */
+.pain-num{font-family:"DM Sans";font-size:12px;font-weight:800;color:#B3BED8;letter-spacing:.06em}
+.pain h4{margin:8px 0 4px;font-size:13.5px;font-weight:700}
+.pain p{margin:0;font-size:12px;color:var(--ink3);line-height:1.55}
+
+/* Module cards */
+.mod{display:flex;flex-direction:column;height:100%;position:relative}
+.mod .m-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mod .m-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center}
+.mod .m-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mod h4{margin:0 0 5px;font-size:14.5px;font-weight:800}
+.mod p{margin:0;font-size:12px;color:var(--ink2);line-height:1.6}
+.mod .m-out{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:11px;color:var(--ink3)}
+.mod .m-out b{color:var(--brand);font-weight:700}
+.mod-no{font-family:"DM Sans";font-size:11px;font-weight:800;color:#B7C1D8}
+
+/* Steps flow */
+.steps{display:flex;flex-direction:column;gap:0}
+.step{display:flex;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fff;position:relative}
+.step-arrow{display:flex;justify-content:center;padding:2px 0;color:#B7C1D8;font-size:14px;line-height:1.3}
+.step-no{width:30px;height:30px;border-radius:9px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-family:"DM Sans";font-weight:800;font-size:12.5px;flex:none}
+.step b.t{display:block;font-size:13.5px;font-weight:700}
+.step span.d{display:block;font-size:12px;color:var(--ink2);margin-top:2px;line-height:1.55}
+.step .tags{margin-top:6px;display:flex;gap:5px;flex-wrap:wrap}
+/* 封装与分发 · 交付形态流程图 */
+.flow{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.flow-n{flex:1;min-width:168px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff}
+.flow-n b{display:block;font-size:13px;font-weight:700}
+.flow-n small{display:block;font-size:11.5px;color:var(--ink3);line-height:1.55;margin-top:3px}
+.flow-a{display:grid;place-items:center;color:#B7C1D8;font-size:16px;flex:none;width:16px}
+
+/* misc */
+.divider{height:1px;background:var(--line);margin:16px 0}
+.insight-li{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:12.8px;line-height:1.55}
+.insight-li:last-child{border-bottom:0;padding-bottom:0}
+.insight-li i.dot{width:7px;height:7px;border-radius:50%;margin-top:6px;flex:none}
+.insight-li b{font-weight:700}
+.insight-li .ev{color:var(--brand);font-size:11.5px;font-weight:600;white-space:nowrap;margin-left:4px}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:0}
+.kv span{color:var(--ink3)}
+.kv b{font-weight:600;text-align:right}
+.dropzone{border:1.5px dashed #C4CDE2;border-radius:14px;background:#FAFBFE;padding:22px;text-align:center;color:var(--ink2);font-size:12.5px}
+.dropzone b{display:block;font-size:13.5px;color:var(--ink);margin-bottom:3px}
+.dropzone .dz-btn{margin-top:10px;display:inline-flex}
+.sync-log{font-size:11.5px;color:var(--ink2);display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.sync-log div{display:flex;gap:8px}
+.sync-log b{font-family:"DM Sans";font-weight:600;color:var(--ink);width:38px;flex:none}
+.sync-log .ok{color:#0E9F6E}
+.checklist{display:flex;flex-direction:column;gap:0}
+.todo{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.todo:last-child{border-bottom:0}
+.todo .box{width:16px;height:16px;border-radius:5px;border:1.5px solid #C4CDE2;flex:none;margin-top:2px}
+.todo .box.done{background:var(--green);border-color:var(--green);position:relative}
+.todo .box.done::after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(40deg)}
+.todo .box.half{background:linear-gradient(135deg,#fff 50%,var(--brand) 50%);border-color:var(--brand)}
+.todo small{color:var(--ink3);font-size:11px;display:block}
+.legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+
+.loop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.loop .n{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+.loop .n.hot{background:var(--brand-soft);border-color:#DCE4FF;color:var(--brand)}
+.loop .ar{color:#B7C1D8}
+.person{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}
+.person:last-child{border-bottom:0;padding-bottom:0}
+.person:first-child{padding-top:0}
+.p-ava{width:34px;height:34px;border-radius:50%;background:#EEF1FF;color:#3B5BDB;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.person .p-info{flex:1;min-width:0}
+.person .p-name{font-size:12.8px;font-weight:700;line-height:1.35}
+.person .p-role{font-size:11.5px;color:var(--ink3)}
+.person .p-conf{font-size:11px;color:var(--ink3);text-align:right;flex:none}
+.person .p-conf b{display:block;font-size:12px;color:var(--ink2);font-family:"DM Sans"}
+.alert-item{display:flex;gap:12px;padding:13px 0;border-bottom:1px dashed var(--line)}
+.alert-item:last-child{border-bottom:0;padding-bottom:0}
+.sev{display:inline-grid;place-items:center;min-width:30px;height:22px;padding:0 7px;border-radius:7px;font-family:"DM Sans";font-size:11px;font-weight:800;flex:none}
+.sev.P0{background:#FEECEB;color:#C4320A}
+.sev.P1{background:#FFF2E0;color:#B54708}
+.sev.P2{background:#EEF1F8;color:#5A6478}
+.heat{display:grid;grid-template-columns:repeat(14,1fr);gap:4px}
+.heat i{display:block;height:16px;border-radius:4px;background:#E8F5EE}
+.note{background:#F7F9FF;border:1px solid #E3E9FA;border-radius:12px;padding:10px 12px;font-size:12px;color:#3A4A77;line-height:1.6}
+.src-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+.src-legend span{display:flex;align-items:center;gap:6px}
+.src-sq{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+/* Setup · 模型 API 接入与分析调度 */
+.inp{height:32px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:0 9px;font-size:12.5px;color:var(--ink);outline:none;width:100%;min-width:0;font-family:inherit}
+.inp.mono{font-family:"SF Mono",Menlo,monospace;font-size:11.5px}
+.inp:focus{border-color:#A9B8FF;box-shadow:0 0 0 3px rgba(76,111,255,.12)}
+.switch{width:34px;height:20px;border-radius:999px;background:var(--brand);position:relative;display:inline-block;flex:none}
+.switch::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.switch.off{background:#CBD3E3}
+.switch.off::after{right:auto;left:2px}
+.rng{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;background:linear-gradient(90deg,#4C6FFF 0 37.5%,#E5E9F3 37.5% 100%);outline:none;margin:0;display:block}
+.rng::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #4C6FFF;box-shadow:0 2px 6px rgba(76,111,255,.35);cursor:pointer}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.set-row:last-child{border-bottom:0}
+.set-row .sl{color:var(--ink2)}
+.set-row .sl small{display:block;font-size:11px;color:var(--ink3);margin-top:2px;line-height:1.45}
+.set-ctl{flex:none;display:flex;align-items:center;gap:8px}
+.stepper{display:inline-flex;align-items:center;gap:7px}
+.stepper b{min-width:16px;text-align:center;font-family:"DM Sans";font-weight:800;font-size:13px}
+.pool{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+.lane{display:flex;align-items:center;gap:10px}
+.lane>.wid{width:24px;font-family:"DM Sans";font-size:10.5px;font-weight:700;color:var(--ink3);flex:none}
+.lane-body{flex:1;min-width:0}
+.lane-top{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px;color:var(--ink3)}
+.lane-top span:first-child{font-weight:600;color:var(--ink)}
+.bar{height:6px;border-radius:999px;background:#E9EDF6;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#5B7CFF,#7A5AF8)}
+.lane.done .bar i{background:#34B3A0}
+.lane .pct{width:34px;text-align:right;font-family:"DM Sans";font-size:11px;color:var(--ink3);flex:none}
+.prov{display:flex;gap:6px;flex-wrap:wrap}
+.lnk{font-size:11.5px;color:var(--brand);font-weight:600;cursor:pointer;white-space:nowrap}
+
+/* Setup · 过期提醒弹窗 */
+.modal-mask{position:fixed;inset:0;z-index:200;background:rgba(11,18,34,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:24px}
+.modal{width:480px;max-width:100%;background:#fff;border-radius:20px;padding:24px 24px 20px;box-shadow:0 30px 80px -20px rgba(11,18,34,.45)}
+.modal-ico{width:42px;height:42px;border-radius:13px;background:#FFF2E0;color:#B45309;display:grid;place-items:center;margin-bottom:12px}
+.modal-ico svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.modal h3{margin:0 0 6px;font-size:17px;font-weight:800;letter-spacing:-.01em}
+.modal p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.75}
+.modal-kv{margin:12px 0 4px;background:#FAFBFE;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+
+/* Customer 360 · 需求单（飞书表单格式） */
+.subh{font-size:11.5px;font-weight:700;color:var(--ink3);letter-spacing:.04em;margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.fsheet{border:1px solid #E3DDFB;border-radius:14px;background:linear-gradient(180deg,#FBFAFF 0%,#fff 55%);padding:14px 16px}
+.fsheet .ft{font-size:15px;font-weight:800;margin:8px 0 2px;letter-spacing:-.01em}
+.fsheet .fsub{font-size:11.5px;color:var(--ink3);margin-bottom:6px}
+.frow{display:flex;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:12px;align-items:flex-start}
+.fk{flex:0 0 104px;color:var(--ink3);font-size:11.5px;line-height:1.65}
+.fk i{font-style:normal;color:#E5484D;margin-left:1px}
+.fv{flex:1;color:var(--ink);font-weight:600;line-height:1.65}
+.fv.muted{color:var(--ink3);font-weight:400}
+.fv.mono{font-family:"SF Mono",Menlo,monospace;font-size:11.5px}
+.fsheet-foot{border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+.fsheet .k-meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ink3);gap:8px;flex-wrap:wrap}
+
+/* 客户 360 · 会话纪要的消息原话 */
+.chatlog{display:flex;flex-direction:column;gap:14px}
+.msg{display:flex;gap:10px;align-items:flex-start}
+.msg-ava{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;flex:none}
+.msg-b{flex:1;min-width:0}
+.msg-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--ink3);margin-bottom:3px}
+.msg-h b{font-size:12.5px;color:var(--ink);font-weight:700}
+.msg-bubble{display:inline-block;max-width:760px;background:#F4F6FB;border-radius:3px 12px 12px 12px;padding:8px 12px;font-size:12.5px;color:var(--ink);line-height:1.65}
+.msg.me{flex-direction:row-reverse}
+.msg.me .msg-h{justify-content:flex-end}
+.msg.me .msg-bubble{background:#EEF3FF;border-radius:12px 3px 12px 12px}
+.msg-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+
+@media (max-width: 1180px){
+  .g12{grid-template-columns:repeat(1,minmax(0,1fr))}
+  .g12>*{grid-column:auto!important}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kan{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero-card{display:none}
+}
+@media (max-width: 920px){
+  .sidebar{display:none}
+  .topbar{padding:0 18px}
+  .search{display:none}
+  .view{padding:20px 18px 48px}
+  .hero{padding:30px 24px}
+  .hero h1{font-size:30px}
+  .kan{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>
+      </div>
+      <div class="brand-txt"><b>客户洞察</b><span>领星ERP · 实施分析系统</span></div>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="nav-label">设计方案</div>
+      <a class="nav-item" data-route="/design" href="#/design"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2z"/></svg>总览与功能地图</a>
+      <a class="nav-item" data-route="/modules" href="#/modules"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>核心模块设计</a>
+      <a class="nav-item" data-route="/architecture" href="#/architecture"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>技术架构与实现</a>
+      <a class="nav-item" data-route="/deploy" href="#/deploy"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>封装与分发</a>
+      <a class="nav-item" data-route="/fields" href="#/fields"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>客户信息字段规范</a>
+      <div class="nav-label">界面原型</div>
+      <a class="nav-item" data-route="/dashboard" href="#/dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></svg>工作台总览</a>
+      <a class="nav-item" data-route="/customers" href="#/customers"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>客户列表</a>
+      <a class="nav-item" data-route="/customer" href="#/customer"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>客户 360</a>
+      <a class="nav-item" data-route="/requirements" href="#/requirements"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>需求中心</a>
+      <a class="nav-item" data-route="/competitor" href="#/competitor"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>竞品雷达</a>
+      <a class="nav-item" data-route="/sentiment" href="#/sentiment"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg>情绪与预警</a>
+      <a class="nav-item" data-route="/setup" href="#/setup"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg>数据接入</a>
+    </nav>
+    <div class="side-foot">
+      <div class="sync-card">
+        <div class="sync-line"><span class="pulse"></span> 数据源已连接</div>
+        <div class="sync-meta">wecom-local · 上次同步 6 分钟前</div>
+      </div>
+      <div class="side-user">
+        <div class="avatar">黄</div>
+        <div><b>黄嘉俊</b><span>实施顾问 · 六组</span></div>
+      </div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb"><span id="crumbGroup">设计方案</span><i>/</i><b id="crumbName">总览与功能地图</b></div>
+      <div class="topbar-right">
+        <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>搜索客户、需求、原话…</span><kbd>⌘ K</kbd></div>
+        <div class="range">近 30 天 <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+        <button class="bell" aria-label="通知"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><i></i></button>
+        <div class="avatar">黄</div>
+      </div>
+    </header>
+    <div class="view" id="view"></div>
+  </main>
+</div>
+<script>
+/* ============================================================
+   0. HELPERS
+============================================================ */
+const C = { brand:'#4C6FFF', violet:'#7A5AF8', green:'#12B76A', amber:'#F59E0B', orange:'#F97316', red:'#E5484D', teal:'#0E9F8E', gray:'#94A3B8' };
+
+function spark(vals, color='#4C6FFF', w=92, h=28){
+  const mn=Math.min(...vals), mx=Math.max(...vals), r=(mx-mn)||1;
+  const pts=vals.map((v,i)=>[(i/(vals.length-1))*w, h-3-((v-mn)/r)*(h-7)]);
+  const line=pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const area='0,'+h+' '+line+' '+w+','+h;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" aria-hidden="true"><polygon points="${area}" fill="${color}" opacity=".1"/><polyline points="${line}" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+function lineChart(opt){
+  const {series, labels, w=760, h=236, yMin=0, yMax=100, labelEvery=5, pid='c'} = opt;
+  const padL=32, padR=14, padT=16, padB=26;
+  const iw=w-padL-padR, ih=h-padT-padB, n=labels.length;
+  const X=i=> n===1 ? padL+iw/2 : padL + (i/(n-1))*iw;
+  const Y=v=> padT + ih*(1-(v-yMin)/(yMax-yMin));
+  let g='', defs='';
+  const ticks=4;
+  for(let t=0;t<=ticks;t++){
+    const val=yMin+(yMax-yMin)*t/ticks;
+    const y=Y(val).toFixed(1);
+    g+=`<line x1="${padL}" y1="${y}" x2="${w-padR}" y2="${y}" stroke="#EAEDF5" stroke-width="1"/>`;
+    g+=`<text x="${padL-8}" y="${(+y+3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#8A93AA">${Math.round(val)}</text>`;
+  }
+  labels.forEach((lb,i)=>{ if(i%labelEvery===0 || i===n-1){ g+=`<text x="${X(i).toFixed(1)}" y="${h-8}" text-anchor="middle" font-size="10.5" fill="#8A93AA">${lb}</text>`; } });
+  series.forEach((s, si)=>{
+    const pts=s.values.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+    if(s.area!==false){
+      const gid=pid+'-g'+si;
+      defs+=`<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".24"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`;
+      g+=`<polygon points="${X(0).toFixed(1)},${Y(yMin).toFixed(1)} ${pts} ${X(n-1).toFixed(1)},${Y(yMin).toFixed(1)}" fill="url(#${gid})"/>`;
+    }
+    g+=`<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    g+=`<circle cx="${X(n-1).toFixed(1)}" cy="${Y(s.values[n-1]).toFixed(1)}" r="4" fill="#fff" stroke="${s.color}" stroke-width="2.4"/>`;
+  });
+  if(opt.mark){
+    const i=opt.mark.index, x=X(i).toFixed(1);
+    g+=`<line x1="${x}" y1="${padT}" x2="${x}" y2="${h-padB}" stroke="${opt.mark.color||'#E5484D'}" stroke-width="1" stroke-dasharray="3 3"/>`;
+    g+=`<circle cx="${x}" cy="${Y(opt.mark.value).toFixed(1)}" r="4.5" fill="${opt.mark.color||'#E5484D'}" stroke="#fff" stroke-width="2"/>`;
+    g+=`<text x="${x}" y="${padT-2}" text-anchor="${opt.mark.anchor||'middle'}" font-size="10.5" fill="${opt.mark.color||'#E5484D'}" font-weight="700">${opt.mark.text}</text>`;
+  }
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" preserveAspectRatio="xMidYMid meet" role="img"><defs>${defs}</defs>${g}</svg>`;
+}
+
+function donut(segs, opt={}){
+  const size=opt.size||172, sw=opt.stroke||20, r=(size-sw)/2, c=size/2, circ=2*Math.PI*r;
+  const total=segs.reduce((a,b)=>a+b.v,0)||1;
+  let off=0, s='';
+  segs.forEach(g=>{
+    const len=circ*g.v/total;
+    s+=`<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${g.c}" stroke-width="${sw}" stroke-dasharray="${Math.max(len-2.5,0.1).toFixed(1)} ${(circ-len+2.5).toFixed(1)}" stroke-dashoffset="${(-off).toFixed(2)}" stroke-linecap="round" transform="rotate(-90 ${c} ${c})"/>`;
+    off+=len;
+  });
+  return `<div class="donut" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="#F0F2F8" stroke-width="${sw}"/>${s}</svg><div class="dn-center">${opt.center!=null?`<b class="num">${opt.center}</b>`:''}<span>${opt.sub||''}</span></div></div>`;
+}
+
+function ring(score,color,size=96,sw=9,sub='健康分'){
+  const r=(size-sw)/2, c=size/2, circ=2*Math.PI*r, len=circ*score/100;
+  return `<div class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="#EEF0F7" stroke-width="${sw}"/><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${(circ-len).toFixed(1)}" transform="rotate(-90 ${c} ${c})"/></svg><div class="ring-txt"><b class="num">${score}</b><span>${sub}</span></div></div>`;
+}
+
+function hbar(label, val, max, color){
+  const w=Math.max(5, Math.round(val/max*100));
+  return `<div class="hbar"><span class="lb">${label}</span><div class="tr"><div class="fl" style="width:${w}%;background:${color}"></div></div><b class="num">${val}</b></div>`;
+}
+
+function healthColor(h){ return h>=80 ? C.green : h>=60 ? C.amber : h>=40 ? C.orange : C.red; }
+function statusBadge(s){
+  const cls = s==='健康' ? 'green' : s==='需关注' ? 'amber' : 'red';
+  return `<span class="badge ${cls}">${s}</span>`;
+}
+
+/* ============================================================
+   1. DATA (synthetic demo data)
+============================================================ */
+const CUSTOMERS = [
+  { id:'CUS-1001', name:'深圳市星耀跨境科技有限公司', ab:'星耀', color:'#E8871E', grade:'S',
+    platforms:['Amazon','Walmart'], logistics:['FBA','海外仓'], sites:'北美 · 欧洲', category:'3C 配件', modules:['订单', '库存', 'FBA', '广告', '财务', '报表'],
+    owner:'黄嘉俊', stage:'已验收', health:58, status:'风险', senti:44, needs:4, comp:'店小秘 · L2',
+    kp:'陈建国（老板）', trend:[72,70,68,66,63,60,62,58,55,52,48,44] },
+  { id:'CUS-1002', name:'广州蓝鲸家居用品有限公司', ab:'蓝鲸', color:'#3B7DD8', grade:'A',
+    platforms:['Amazon','TikTok Shop'], logistics:['FBA','FBM'], sites:'北美', category:'家居用品', modules:['订单', '库存', 'FBA', '广告'],
+    owner:'黄嘉俊', stage:'实施中', health:82, status:'健康', senti:78, needs:1, comp:'—',
+    kp:'周海涛（老板）', trend:[70,72,74,73,76,78,77,80,79,81,80,78] },
+  { id:'CUS-1003', name:'义乌市晨光饰品有限公司', ab:'晨光', color:'#2BA49A', grade:'B',
+    platforms:['Amazon','Temu'], logistics:['FBM','三方仓'], sites:'日本', category:'饰品', modules:['订单', '采购', '库存', '财务'],
+    owner:'黄嘉俊', stage:'实施中', health:74, status:'需关注', senti:62, needs:3, comp:'—',
+    kp:'金敏（运营负责人）', trend:[65,64,62,60,61,63,64,62,60,59,61,62] },
+  { id:'CUS-1004', name:'东莞极光电子科技有限公司', ab:'极光', color:'#5B6FF0', grade:'S',
+    platforms:['Amazon','独立站'], logistics:['FBA','海外仓'], sites:'全站点', category:'消费电子', modules:['订单', '库存', 'FBA', '广告', '财务', '报表'],
+    owner:'黄嘉俊', stage:'已验收', health:91, status:'健康', senti:88, needs:0, comp:'—',
+    kp:'梁志远（老板）', trend:[80,82,84,83,85,86,88,87,89,90,89,88] },
+  { id:'CUS-1005', name:'泉州海丝供应链有限公司', ab:'海丝', color:'#D9534F', grade:'A',
+    platforms:['Walmart','Amazon'], logistics:['三方仓','FBA'], sites:'北美', category:'鞋服', modules:['订单', '采购', '库存', 'FBA', '财务'],
+    owner:'黄嘉俊', stage:'已验收', health:41, status:'流失预警', senti:31, needs:4, comp:'马帮 · L4',
+    kp:'吴国平（老板）', trend:[62,60,58,55,52,50,46,44,40,36,34,31] },
+  { id:'CUS-1006', name:'杭州云栖户外用品有限公司', ab:'云栖', color:'#3E9E6B', grade:'A',
+    platforms:['Amazon'], logistics:['FBA'], sites:'北美', category:'户外用品', modules:['订单', '采购', '库存', 'FBA'],
+    owner:'黄嘉俊', stage:'实施中', health:66, status:'需关注', senti:52, needs:2, comp:'通途 · L2',
+    kp:'沈嘉怡（供应链）', trend:[68,66,65,63,62,60,58,56,58,55,54,52] },
+  { id:'CUS-1007', name:'深圳前海智联科技有限公司', ab:'智联', color:'#8B5CF6', grade:'B',
+    platforms:['TikTok Shop','Shopee'], logistics:['自发货'], sites:'东南亚', category:'3C 配件', modules:['订单', '库存', '广告'],
+    owner:'黄嘉俊', stage:'实施中', health:85, status:'健康', senti:76, needs:1, comp:'—',
+    kp:'何俊（运营负责人）', trend:[70,72,73,74,75,74,76,77,76,78,77,76] },
+  { id:'CUS-1008', name:'厦门鹭岛服饰有限公司', ab:'鹭岛', color:'#64748B', grade:'C',
+    platforms:['Amazon'], logistics:['FBM'], sites:'北美', category:'服饰', modules:['订单', '库存', '财务'],
+    owner:'黄嘉俊', stage:'实施中', health:76, status:'需关注', senti:60, needs:1, comp:'—',
+    kp:'蔡文静（财务负责人）', trend:[64,63,62,61,63,64,63,62,61,60,60,60] }
+];
+
+const D30 = Array.from({length:30},(_,i)=>'12-'+String(i+1).padStart(2,'0'));
+const SENTI_30 = [71,72,70,69,68,66,67,70,72,74,73,72,75,77,76,74,73,71,70,68,66,65,64,62,60,58,61,64,68,72];
+
+/* ============================================================
+   2. ROUTER
+============================================================ */
+const META = {
+  '/design': ['设计方案','总览与功能地图'],
+  '/modules': ['设计方案','核心模块设计'],
+  '/architecture': ['设计方案','技术架构与实现'],
+  '/deploy': ['设计方案','封装与分发'],
+  '/fields': ['设计方案','客户信息字段规范'],
+  '/dashboard': ['界面原型','工作台总览'],
+  '/customers': ['界面原型','客户列表'],
+  '/customer': ['界面原型','客户 360'],
+  '/requirements': ['界面原型','需求中心'],
+  '/competitor': ['界面原型','竞品雷达'],
+  '/sentiment': ['界面原型','情绪与预警'],
+  '/setup': ['界面原型','数据接入']
+};
+
+let customerTab = '概览';
+let reqMode = 'impl';
+let lastPath = '';
+let staleModal = false;
+let syncing = false;
+let syncedJustNow = false;
+function setCustomerTab(t){ customerTab = t; render(); }
+function setReqMode(m){ reqMode = m; render(); }
+function openStaleModal(){ staleModal = true; render(); }
+function closeStaleModal(){ staleModal = false; render(); }
+function syncToday(){
+  staleModal = false; syncing = true; syncedJustNow = false; render();
+  setTimeout(()=>{ syncing = false; syncedJustNow = true; render(); }, 2200);
+}
+let reqFormModal = false;
+function openReqForm(){ reqFormModal = true; render(); }
+function closeReqForm(){ reqFormModal = false; render(); }
+let importModal = false;
+let importMsg = '';
+function openImportModal(){ importModal = true; importMsg = ''; render(); }
+function closeImportModal(){ importModal = false; importMsg = ''; render(); }
+function downloadStatusTemplate(){
+  const rows = ['客户ID,客户名称,实施状态'].concat(CUSTOMERS.map(c=>c.id + ',' + c.name + ',' + c.stage));
+  const blob = new Blob(['\uFEFF' + rows.join('\n')], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '客户实施状态模板.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function importStatusFile(input){
+  const f = input.files && input.files[0];
+  if(!f) return;
+  const rd = new FileReader();
+  rd.onload = function(){
+    const txt = String(rd.result || '').replace(/^\uFEFF/, '');
+    const lines = txt.split(/\r?\n/).filter(x=>x.trim());
+    if(lines.length < 2){ importMsg = '表格为空，或只有表头：至少需要「客户ID」和「实施状态」两列。'; render(); return; }
+    const sep = lines[0].indexOf('\t') >= 0 ? '\t' : ',';
+    const head = lines[0].split(sep).map(x=>x.trim().replace(/^"|"$/g,''));
+    const iId = head.findIndex(h=>/客户\s*ID/i.test(h));
+    const iName = head.findIndex(h=>h.indexOf('客户名称') >= 0);
+    const iSt = head.findIndex(h=>h.indexOf('实施状态') >= 0 || h === '状态');
+    if(iSt < 0){ importMsg = '没找到「实施状态」列：表头需要 客户ID,实施状态（可选客户名称）。'; render(); return; }
+    let ok = 0, bad = 0;
+    for(let k=1;k<lines.length;k++){
+      const cells = lines[k].split(sep).map(x=>x.trim().replace(/^"|"$/g,''));
+      const raw = cells[iSt] || '';
+      const st = (raw === '已验收' || raw === '验收' || raw === '已上线') ? '已验收' : (raw === '实施中' ? '实施中' : '');
+      if(!st){ bad++; continue; }
+      let hit = iId >= 0 ? CUSTOMERS.filter(c=>c.id.toUpperCase() === (cells[iId]||'').toUpperCase())[0] : null;
+      if(!hit && iName >= 0) hit = CUSTOMERS.filter(c=>c.name === cells[iName])[0];
+      if(!hit){ bad++; continue; }
+      hit.stage = st; ok++;
+    }
+    importMsg = '导入完成：更新 ' + ok + ' 条，跳过 ' + bad + ' 条（状态无效或找不到客户）。';
+    render();
+  };
+  rd.readAsText(f, 'utf-8');
+}
+function reqFormUrl(){
+  const base = 'https://lingxing.feishu.cn/share/base/form/shrcnOspSrrMvfCXnCH1pdmYWYd';
+  const f = [
+    ['企业ID','100048'],
+    ['模块-落地页','财务-利润报表'],
+    ['反馈描述','作为财务负责人，在核算单个 SKU 利润的场景下，想要利润报表按 SKU 维度拆分广告费，以便于看清每个 SKU 的真实利润。'],
+    ['反馈角色','财务'],
+    ['已支持的竞品','无'],
+    ['反馈平台','亚马逊'],
+    ['区域','北美'],
+    ['提交人','黄嘉俊']
+  ];
+  return base + '?' + f.map(x=>'prefill_' + encodeURIComponent(x[0]) + '=' + encodeURIComponent(x[1])).join('&');
+}
+
+function render(){
+  let raw = location.hash.replace(/^#/, '') || '/design';
+  const path = raw.split('?')[0];
+  const key = META[path] ? path : '/design';
+  const fn = ({
+    '/design': vDesign, '/modules': vModules, '/architecture': vArchitecture, '/deploy': vDeploy, '/fields': vFields,
+    '/dashboard': vDashboard, '/customers': vCustomers, '/customer': vCustomer, '/requirements': vRequirements,
+    '/competitor': vCompetitor, '/sentiment': vSentiment, '/setup': vSetup
+  })[key];
+  if(key==='/customer' && lastPath!=='/customer') customerTab='概览';
+  document.getElementById('view').innerHTML = fn();
+  document.getElementById('crumbGroup').textContent = META[key][0];
+  document.getElementById('crumbName').textContent = META[key][1];
+  document.querySelectorAll('.nav-item').forEach(a=>a.classList.toggle('active', a.dataset.route===key));
+  if(lastPath!==key){ window.scrollTo(0,0); }
+  lastPath = key;
+}
+window.addEventListener('hashchange', render);
+const IC = {
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  check:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  flame:'<path d="M12 22c4 0 7-2.7 7-7 0-3-2-5.5-4-8-1 2-2 2.5-2 2.5S12.5 6 11 3C8 6 5 9 5 15c0 4.3 3 7 7 7z"/>',
+  radar:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>',
+  heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
+};
+
+/* ============================================================
+   3. VIEW: 设计总览
+============================================================ */
+function vDesign(){
+  const pains = [
+    {n:'01', t:'信号埋没', d:'一个顾问同时跟几十个群，几百条消息里真正重要的只有 3 条。'},
+    {n:'02', t:'需求靠记', d:'客户口头提的需求散落各处，忙起来就漏，一交接就丢。'},
+    {n:'03', t:'吐槽无门', d:'客户对产品本身的抱怨留在群里，到不了产品团队。'},
+    {n:'04', t:'竞品事后知', d:'客户已经在对比甚至想换系统，顾问最后才知道。'},
+    {n:'05', t:'情绪无预警', d:'情绪一点点变差没人察觉，等到投诉才发现。'},
+    {n:'06', t:'画像靠手填', d:'客户业务、KP 靠人工维护，不全、不准，还常过期。'}
+  ];
+  const mods = [
+    {no:'01', t:'客户资产', ic:IC.users, c:'#3B5BDB', bg:'#EEF1FF', d:'客户主数据导入 + 服务群自动绑定 + 客户 360 档案：业务、KP、实施状态、健康度一屏尽览。', out:'客户画像卡'},
+    {no:'02', t:'实施需求辨认', ic:IC.check, c:'#0E7F76', bg:'#E6F7F5', d:'从对话中识别数据初始化、基础配置、流程搭建、培训、对接等 6 类实施诉求。', out:'带证据的需求卡'},
+    {no:'03', t:'系统优化需求总结', ic:IC.chat, c:'#5B34D6', bg:'#F2EEFF', d:'收集 Bug、功能缺失与体验吐槽，语义聚类去重成需求池，生成产品反馈周报。', out:'需求热度榜'},
+    {no:'04', t:'竞品介入判断', ic:IC.radar, c:'#B45309', bg:'#FFF3E0', d:'识别客户提及、对比、评估、流失四级竞品信号，自动给出应对建议。', out:'竞品雷达'},
+    {no:'05', t:'客户情绪分析', ic:IC.smile, c:'#C4320A', bg:'#FEECEB', d:'消息级情绪打标 → 日级情绪指数 → 客户情绪曲线，识别拐点与负面话题。', out:'情绪预警'},
+    {no:'06', t:'健康分与预警', ic:IC.heart, c:'#087443', bg:'#E8F8F0', d:'情绪、响应、实施状态、活跃、竞品、满意度六因子合成健康分，统一预警中心。', out:'风险客户排行'},
+    {no:'07', t:'会话洞察', ic:IC.chat, c:'#3451B2', bg:'#EEF3FF', d:'每日群聊摘要、客户周报、AI 追问问答，5 分钟读完一个客户的一天。', out:'每日摘要 / 周报'},
+    {no:'08', t:'系统管理', ic:IC.gear, c:'#475069', bg:'#EEF0F6', d:'客户导入、群绑定、同步任务、词库配置、权限与审计，保证数据持续可用。', out:'配置与审计'}
+  ];
+  const principles = [
+    {t:'证据可溯源', d:'每条判断都绑定原始消息与时间，一键点回原话核实，不做黑盒结论。'},
+    {t:'人机协同', d:'AI 只出候选，顾问一键确认 / 忽略 / 改标，确认结果回流校准模型。'},
+    {t:'只读合规', d:'只读当前账号本地可见的企微数据，不发消息、不写回、不扩权。'},
+    {t:'渐进落地', d:'先规则后模型、先单机后团队、先核心客户后全量，小步快跑。'}
+  ];
+  return `
+  <div class="hero">
+    <div class="kicker">产品设计方案 · v1.0 · 2026.12</div>
+    <h1>客户洞察分析系统</h1>
+    <p class="hsub">从企业微信聊天记录里，读懂每一个客户。<br>需求、情绪、竞品与风险，让实施顾问每天 5 分钟看清「谁要出事、要什么、在跟谁比」。</p>
+    <div class="stats">
+      <div class="stat"><b>8</b><span>功能模块</span></div>
+      <div class="stat"><b>6</b><span>层数据管道</span></div>
+      <div class="stat"><b>7</b><span>个界面原型</span></div>
+      <div class="stat"><b>4</b><span>周 MVP 落地</span></div>
+    </div>
+    <div class="hero-card">
+      <div class="hc-top"><span>今日预警</span><span>12-30</span></div>
+      <div class="hc-item"><b>泉州海丝供应链 · A级</b><span>L4 竞品流失信号 · 老板提到换系统</span></div>
+      <div class="hc-item"><b>深圳市星耀跨境 · S级</b><span>关键 KP 连续 2 天负面情绪</span></div>
+      <div class="hc-item"><b>杭州云栖户外 · A级</b><span>负面占比 43% · 美国站授权 2 天未解决</span></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">01</span><h2>为什么做：六个正在发生的痛点</h2><p>来自实施一线的真实日常</p></div>
+    <div class="grid g12">
+      ${pains.map(p=>`<div class="card flat c4 pain"><div class="pain-num">${p.n}</div><h4>${p.t}</h4><p>${p.d}</p></div>`).join('')}
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">02</span><h2>系统定位与数据闭环</h2></div>
+    <div class="grid g12">
+      <div class="card c5">
+        <div class="eyebrow" style="margin-bottom:8px">一句话定位</div>
+        <div style="font-size:18px;font-weight:800;line-height:1.55;letter-spacing:-.01em">把分散在企微群聊里的客户声音，<br>自动变成<span style="color:var(--brand)">可跟进的洞察</span>。</div>
+        <p style="color:var(--ink2);font-size:12.5px;margin:12px 0 0;line-height:1.75">面向领星ERP 实施顾问与实施主管：不改变顾问在企微里服务客户的方式，只在旁边加一层「自动听懂、主动提醒」的能力。</p>
+        <div class="divider"></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+          <div><b style="font-size:13px">① 感知</b><p style="font-size:11.5px;color:var(--ink3);margin:3px 0 0;line-height:1.6">看得见：画像自动补全，需求 / 情绪 / 竞品信号实时捕捉</p></div>
+          <div><b style="font-size:13px">② 判断</b><p style="font-size:11.5px;color:var(--ink3);margin:3px 0 0;line-height:1.6">看得懂：六因子健康分 + 分级预警 + 证据原话</p></div>
+          <div><b style="font-size:13px">③ 行动</b><p style="font-size:11.5px;color:var(--ink3);margin:3px 0 0;line-height:1.6">用得上：建议动作 → 待办 → 闭环回访</p></div>
+        </div>
+      </div>
+      <div class="card c7">
+        <div class="card-h"><h3>数据闭环</h3><span class="cap">从群聊到行动，再回到校准</span></div>
+        <div class="loop" style="margin:20px 0 16px">
+          <span class="n">企微群聊</span><span class="ar">→</span>
+          <span class="n">wecom-local 只读采集</span><span class="ar">→</span>
+          <span class="n">结构化抽取</span><span class="ar">→</span>
+          <span class="n">分析聚合</span><span class="ar">→</span>
+          <span class="n hot">工作台 · 预警</span><span class="ar">→</span>
+          <span class="n">顾问确认 · 行动</span><span class="ar">↺</span>
+          <span class="n">反馈校准</span>
+        </div>
+        <p style="font-size:12.5px;color:var(--ink2);line-height:1.75;margin:0">顾问的「确认 / 忽略 / 改标」会作为标注回流，让模型越用越准；每条结论都必须绑定原始消息，可一键点回原话核实。系统只读企微数据，不发消息、不修改会话。</p>
+        <div class="divider"></div>
+        <div class="loop">
+          <span class="n">每日 08:30 晨报</span>
+          <span class="n">P0 预警实时推送</span>
+          <span class="n">每周一 产品反馈周报</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">03</span><h2>功能地图：8 大模块</h2><p>每个模块都按「输入 → 处理 → 输出」闭环设计</p></div>
+    <div class="grid g12">
+      ${mods.map(m=>`<div class="card flat c3 mod">
+        <div class="m-top"><div class="m-ico" style="background:${m.bg};color:${m.c}"><svg viewBox="0 0 24 24">${m.ic}</svg></div><span class="mod-no">${m.no}</span></div>
+        <h4>${m.t}</h4>
+        <p>${m.d}</p>
+        <div class="m-out">输出 · <b>${m.out}</b></div>
+      </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">04</span><h2>设计原则</h2></div>
+    <div class="grid g12">
+      ${principles.map((p,i)=>`<div class="card flat c3"><div class="pain-num">原则 0${i+1}</div><h4 style="margin:8px 0 4px;font-size:13.5px;font-weight:800">${p.t}</h4><p style="font-size:12px;color:var(--ink2);line-height:1.65;margin:0">${p.d}</p></div>`).join('')}
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">05</span><h2>谁在用、怎么用</h2></div>
+    <div class="card" style="padding:6px 18px 10px">
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="width:110px">角色</th><th style="width:260px">每天在做什么</th><th>系统帮他什么</th></tr></thead>
+        <tbody>
+          <tr><td><b>实施顾问</b></td><td>盯 20–40 个客户群，答疑、配置、催进度</td><td>晨起 5 分钟看「我的预警 + 待办」；回复前看一眼客户情绪曲线与未决需求</td></tr>
+          <tr><td><b>实施主管</b></td><td>看团队整体交付质量与客户满意度</td><td>风险客户排行、顾问响应 SLA、团队健康分布、周报</td></tr>
+          <tr><td><b>产品经理</b></td><td>收集一线反馈，排产品需求</td><td>优化需求热度榜 + 客户原话证据，直接进评审</td></tr>
+          <tr><td><b>售前 / 销售</b></td><td>了解客户现状，准备拜访与续约</td><td>客户 360（业务 / KP / 实施状态）、竞品雷达、健康分</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  `;
+}
+/* ============================================================
+   4. VIEW: 核心模块设计
+============================================================ */
+function vModules(){
+  const cats = [
+    ['数据初始化','"SKU 怎么批量导入？""期初库存模板发我一份"'],
+    ['基础配置','"亚马逊店铺授权掉了""仓库、物流渠道怎么设？"'],
+    ['流程搭建','"FBA 发货单怎么建？""调拨单在哪里操作？"'],
+    ['培训赋能','"能不能再培训一下广告模块？""录个视频发我"'],
+    ['系统对接','"能对接我们用的物流商吗？""API 怎么接？"'],
+    ['权限报表','"给财务开个子账号""利润报表怎么导出？"']
+  ];
+  const levels = [
+    ['L1','提及','顺口提到竞品或过去的用法','"我们以前用店小秘导过数据"','记录，不打扰','badge gray'],
+    ['L2','对比','拿竞品功能做对比','"店小秘能直接拉广告数据，你们呢？"','顾问关注，准备对比话术','badge indigo'],
+    ['L3','评估','询价、试用、看演示','"马帮那边报价便宜三成"','24h 内跟进，主管知会','badge amber'],
+    ['L4','流失','明确考虑更换 / 停用','"老板说明年可能换系统"','P0 预警，主管 + 销售介入','badge red']
+  ];
+  const rules = [
+    ['P0','出现愤怒 / 投诉 / 退费 / 换系统；关键 KP 连续负面','财务负责人连发 2 条投诉'],
+    ['P1','连续 2 天负面占比 > 40%；情绪指数单日 −20','云栖户外 12-29'],
+    ['P2','群聊 7 天无互动（沉默）；需求逾期超 SLA','鹭岛服饰沉默 7 天']
+  ];
+  const factorBars = [
+    ['情绪健康','25%',88,'#E5484D'],['需求响应','20%',72,'#F59E0B'],['实施推进','15%',78,'#12B76A'],
+    ['互动活跃','15%',85,'#12B76A'],['竞品安全','15%',62,'#F59E0B'],['满意度','10%',70,'#F59E0B']
+  ];
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">设计方案 · 核心模块</div>
+      <h1>五大智能引擎，两条支撑能力</h1>
+      <p class="sub">每条结论都带证据、可确认、可追溯——这是「客户洞察系统」与普通聊天摘要的根本区别。</p>
+    </div>
+  </div>
+
+  <!-- 01 -->
+  <div class="sec" style="margin-top:6px">
+    <div class="sec-head"><span class="sec-no">01</span><h2>实施需求辨认</h2><p>把「客户要我们做的事」从闲聊里拎出来</p></div>
+    <p class="lead" style="margin-bottom:14px">定义：客户在群里提出的、需要顾问去完成的一次性工作——配置、数据、培训、流程、对接。它区别于对产品本身的吐槽（后者进「系统优化需求」池）。</p>
+    <div class="grid g12">
+      <div class="card c7">
+        <div class="card-h"><h3>6 大类别与典型说法</h3><span class="cap">按模板 + 模型判定</span></div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th style="width:96px">类别</th><th>群聊里的典型表达</th></tr></thead>
+            <tbody>
+              ${cats.map(c=>`<tr><td><b>${c[0]}</b></td><td style="color:var(--ink2)">${c[1]}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card c5">
+        <div class="card-h"><h3>一张需求卡包含什么</h3></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+          <span class="chip">标题 · 类别</span><span class="chip">提出人（关联 KP）</span><span class="chip">优先级 P0–P3</span>
+          <span class="chip">状态</span><span class="chip">证据原话 + 时间</span><span class="chip">置信度</span><span class="chip">建议动作</span>
+        </div>
+        <div class="divider"></div>
+        <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">优先级</div>
+        <ul style="font-size:12px;color:var(--ink2);line-height:1.85;margin:0;padding-left:16px">
+          <li><b style="color:#C4320A">P0 立即</b>：S/A 级客户 + 阻塞上线 / 影响出单</li>
+          <li><b style="color:#B54708">P1 今天</b>：客户明确当天要结果</li>
+          <li><b style="color:var(--brand)">P2 本周</b>：常规配置、培训请求</li>
+          <li><b class="muted">P3 排期</b>：可自助或文档解决</li>
+        </ul>
+        <div class="divider"></div>
+        <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">状态机</div>
+        <div class="loop">
+          <span class="n">待确认</span><span class="ar">→</span><span class="n">已确认</span><span class="ar">→</span><span class="n">处理中</span><span class="ar">→</span><span class="n">已完成</span><span class="ar">→</span><span class="n">已关闭</span>
+        </div>
+        <p style="font-size:11.5px;color:var(--ink3);margin:8px 0 0;line-height:1.6">48h 未确认自动提醒；超过 SLA 未响应升级给主管。</p>
+      </div>
+    </div>
+    <div class="grid g12" style="margin-top:16px">
+      <div class="card c12">
+        <div class="card-h"><h3>示例 · 从一句群聊到一张需求卡</h3><span class="cap">12-30 10:42 · 星耀跨境服务群</span></div>
+        <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
+          <div style="flex:1;min-width:260px">
+            <div style="font-size:11px;color:var(--ink3);margin-bottom:4px">原话</div>
+            <blockquote class="quote">"我们美国站授权好像过期了，今天能帮忙重新弄一下吗？"<div style="font-size:11px;color:var(--ink3);margin-top:4px">—— 李晓红（财务负责人）· 12-30 10:42</div></blockquote>
+          </div>
+          <div style="flex:1.2;min-width:280px">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+              <span class="chip red">P0 · 立即</span><span class="chip blue">基础配置</span><span class="badge gold">S 级客户</span><span class="badge gray">置信度 93%</span>
+            </div>
+            <div style="font-weight:800;font-size:14px">美国站店铺授权重新配置</div>
+            <div style="font-size:12px;color:var(--ink2);margin-top:5px">提出人：李晓红（财务负责人） · 状态：待确认 · 建议：今天 12:00 前完成授权重配</div>
+          </div>
+          <div style="flex:1;min-width:240px">
+            <div style="font-size:11px;color:var(--ink3);margin-bottom:4px">上线准备清单 · 自动对照聊天证据</div>
+            <div class="todo"><span class="box done"></span><div>店铺授权 <small>✓ 12-19 已确认 · 仅美国站过期待重配</small></div></div>
+            <div class="todo"><span class="box done"></span><div>仓库 &amp; 物流渠道 <small>✓ 12-21 完成</small></div></div>
+            <div class="todo"><span class="box half"></span><div>费用模板 <small>进行中 · 缺头程分摊规则</small></div></div>
+            <div class="todo"><span class="box"></span><div>期初库存导入 <small>未开始</small></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 02 -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">02</span><h2>系统优化需求总结</h2><p>客户对产品本身的吐槽，变成给产品团队的结构化需求池</p></div>
+    <p class="lead" style="margin-bottom:14px">定义：客户对领星ERP 产品本身的 Bug、功能缺失、体验吐槽与性能问题——不属于实施交付，但必须被产品团队看见。</p>
+    <div class="grid g12">
+      <div class="card c12">
+        <div class="card-h"><h3>处理链 · 5 步</h3><span class="cap">从一句话到一个可评审的问题簇</span></div>
+        <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px">
+          ${[
+            ['识别','判断这句话在评价产品本身，而不是在问操作'],
+            ['抽取','模块 · 类型 · 症状 · 频次 · 原话证据'],
+            ['聚类','语义相似度合并同一问题（Embedding）'],
+            ['热度','去重客户数 × 客户等级权重 × 时间衰减'],
+            ['闭环','待评审 → 已提单 → 已排期 → 已解决 → 回访']
+          ].map((s,i)=>`<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff">
+            <div class="pain-num">STEP 0${i+1}</div>
+            <div style="font-weight:800;font-size:13px;margin:6px 0 4px">${s[0]}</div>
+            <div style="font-size:11.5px;color:var(--ink2);line-height:1.6">${s[1]}</div>
+          </div>`).join('')}
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex;gap:20px;flex-wrap:wrap">
+          <div style="flex:1;min-width:260px">
+            <div style="font-size:12px;font-weight:700;margin-bottom:8px">需求类型</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <span class="chip red">Bug 缺陷</span><span class="chip violet">功能缺失</span><span class="chip blue">体验优化</span><span class="chip amber">性能</span><span class="chip teal">数据报表</span><span class="chip">文档帮助</span>
+            </div>
+          </div>
+          <div style="flex:1.4;min-width:300px">
+            <div style="font-size:12px;font-weight:700;margin-bottom:8px">关联产品模块</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <span class="chip">订单</span><span class="chip">采购</span><span class="chip">库存</span><span class="chip">FBA</span><span class="chip">头程</span><span class="chip">广告</span><span class="chip">财务</span><span class="chip">报表</span><span class="chip">设置</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="grid g12" style="margin-top:16px">
+      <div class="card c7">
+        <div class="card-h"><h3>示例 · 合并后的一个问题簇</h3><span class="badge red">Bug 缺陷</span></div>
+        <div style="font-weight:800;font-size:15px">FBA 发货单批量导入偶发超时</div>
+        <div style="font-size:12px;color:var(--ink3);margin:4px 0 10px">FBA 模块 · 5 家客户反馈（S 级 2 家）· 热度 92 · 状态：已提单</div>
+        <blockquote class="quote">"每次导 300 条以上就会转圈超时，要重试两三次才能成功。"<div style="font-size:11px;color:var(--ink3);margin-top:3px">—— 云栖户外 · 12-28</div></blockquote>
+        <blockquote class="quote" style="margin-top:8px">"上周开始批量导入一直卡在 80%，找客服也没定位到原因。"<div style="font-size:11px;color:var(--ink3);margin-top:3px">—— 极光电子 · 12-26</div></blockquote>
+      </div>
+      <div class="card c5">
+        <div class="card-h"><h3>热度公式</h3></div>
+        <div class="note" style="font-size:12.5px"><b>热度 = 去重客户数 × 客户等级权重 × 时间衰减</b><br>客户等级权重：S 1.5 · A 1.2 · 其他 1.0；时间衰减：30 天内线性衰减。</div>
+        <div class="divider"></div>
+        <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">本周输出的周报模板</div>
+        <ul style="font-size:12px;color:var(--ink2);line-height:1.85;margin:0;padding-left:16px">
+          <li>本周新增反馈 18 条，合并后 9 个问题</li>
+          <li>热度 Top 3 与涉及客户数</li>
+          <li>已解决可回访的客户清单</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 03 -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">03</span><h2>竞品介入判断</h2><p>客户在拿我们和谁比？在哪个环节被比较？</p></div>
+    <div class="card" style="padding:6px 18px 10px;margin-bottom:16px">
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="width:70px">信号级别</th><th style="width:64px">类型</th><th style="width:170px">定义</th><th>典型原话</th><th style="width:190px">建议动作</th></tr></thead>
+        <tbody>
+          ${levels.map(l=>`<tr>
+            <td><span class="badge ${l[5]}">${l[0]}</span></td>
+            <td><b>${l[1]}</b></td>
+            <td style="color:var(--ink2);font-size:12px">${l[2]}</td>
+            <td style="color:var(--ink2);font-size:12px">${l[3]}</td>
+            <td style="color:var(--ink2);font-size:12px">${l[4]}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+    <div class="grid g12">
+      <div class="card c6">
+        <div class="card-h"><h3>判定规则</h3></div>
+        <ul style="font-size:12.5px;color:var(--ink2);line-height:1.9;margin:0;padding-left:16px">
+          <li>竞品名 + 价格 / 报价 / 试用 / 演示 / 对比 / 更换 等意图词 → L2 起</li>
+          <li>过去式、否定语境（"以前用过"）→ 只记 L1</li>
+          <li>同一客户 30 天内多次提及 → 风险升级一档</li>
+          <li>竞品信号叠加上负面情绪 → 风险权重 ×1.5</li>
+          <li>置信度 &lt; 0.6 → 进「待确认」，不直接预警</li>
+        </ul>
+      </div>
+      <div class="card c6">
+        <div class="card-h"><h3>竞品词库（可配置）</h3></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <span class="chip amber">店小秘</span><span class="chip amber">马帮</span><span class="chip amber">通途</span><span class="chip amber">易仓</span><span class="chip amber">赛盒</span><span class="chip amber">积加</span><span class="chip amber">优麦云</span><span class="chip amber">赛狐</span><span class="chip amber">旺店通</span><span class="chip amber">聚水潭</span><span class="chip">SAP</span><span class="chip">Oracle NetSuite</span><span class="chip">别家 ERP</span><span class="chip">另一个服务商</span>
+        </div>
+        <div class="note">误报控制：人工确认 / 忽略；行业词黑名单；客户名撞词消歧（客户名里含竞品词时看上下文）；用接入窗口上下文判定。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 04 -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">04</span><h2>客户情绪分析</h2><p>从一句话的语气，到一条可提前介入的预警</p></div>
+    <div class="grid g12">
+      <div class="card c4">
+        <div class="pain-num">消息级</div>
+        <h3 style="margin:6px 0 8px;font-size:14px">每条消息打 4 个标</h3>
+        <div style="font-size:12.5px;color:var(--ink2);line-height:1.8">
+          <b>sentiment</b>：正面 / 中性 / 负面<br>
+          <b>emotion</b>：满意·感谢 / 着急·催办 / 疑惑 / 不满 / 失望 / 愤怒 / 质疑<br>
+          <b>intensity</b>：1–5 强度<br>
+          <b>target</b>：产品 / 实施进度 / 顾问 / 价格 / 客服
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="chip green">感谢</span><span class="chip amber">着急</span><span class="chip amber">催办</span><span class="chip red">不满</span><span class="chip red">愤怒</span><span class="chip">疑惑</span><span class="chip blue">质疑</span>
+        </div>
+      </div>
+      <div class="card c4">
+        <div class="pain-num">日级</div>
+        <h3 style="margin:6px 0 8px;font-size:14px">情绪指数 0–100</h3>
+        <p style="font-size:12.5px;color:var(--ink2);line-height:1.8;margin:0">以 50 为基线，按当日正面 / 负面消息占比与强度加权：<br><b>指数 = 50 + 正向加权 − 负向加权</b><br>连续下滑自动标出情绪拐点。</p>
+        <div class="divider"></div>
+        <div style="font-size:12px;color:var(--ink2);line-height:1.8"><b>规则 + 模型双引擎</b>：规则词库负责催促、投诉、退费等硬信号；大模型负责反讽、玩笑与上下文语气。顾问可人工改标。</div>
+      </div>
+      <div class="card c4">
+        <div class="pain-num">客户级</div>
+        <h3 style="margin:6px 0 8px;font-size:14px">多群聚合 · 权重</h3>
+        <p style="font-size:12.5px;color:var(--ink2);line-height:1.8;margin:0">把客户名下所有服务群合并成一条情绪曲线；<br><b>关键 KP 发言权重 ×2</b>（老板、财务负责人）；<br>老板在群里发一次火，比普通成员 10 条抱怨更值得预警。</p>
+        <div class="divider"></div>
+        <div class="note">沉默也是信号：群聊 7 天无互动 → 沉默预警。</div>
+      </div>
+    </div>
+    <div class="card" style="padding:6px 18px 10px;margin-top:16px">
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="width:60px">级别</th><th style="width:320px">触发条件</th><th>示例</th></tr></thead>
+        <tbody>
+          ${rules.map(r=>`<tr><td><span class="sev ${r[0]}">${r[0]}</span></td><td style="color:var(--ink2);font-size:12.5px">${r[1]}</td><td style="color:var(--ink3);font-size:12px">${r[2]}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 05 -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">05</span><h2>客户健康分与预警中心</h2><p>把分散的因子合成一个数：这个客户现在稳不稳</p></div>
+    <div class="grid g12">
+      <div class="card c7">
+        <div class="card-h"><h3>健康分 = Σ（因子得分 × 权重）</h3><span class="cap">0–100 分 · 每周重算</span></div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px 26px">
+          ${factorBars.map(f=>hbar(f[0]+' · '+f[1], f[2], 100, f[3])).join('')}
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <span class="badge green">健康 ≥ 80</span><span class="badge amber">需关注 60–79</span><span class="badge red">风险 40–59</span><span class="badge red">流失预警 &lt; 40</span>
+        </div>
+      </div>
+      <div class="card c5">
+        <div class="card-h"><h3>预警中心</h3><span class="cap">统一入口 · 可指派 · 可闭环</span></div>
+        <ul style="font-size:12.5px;color:var(--ink2);line-height:1.9;margin:0;padding-left:16px">
+          <li>按 P0 → P1 → P2 排序，每条预警附证据原话</li>
+          <li>状态：未处理 → 处理中 → 已闭环</li>
+          <li>可指派顾问 / 知会主管；处理结果回写客户档案</li>
+          <li>P0 即时推送企微 / 飞书；其余进每日 08:30 晨报</li>
+        </ul>
+        <div class="divider"></div>
+        <div class="note">健康分只是入口，最终目的是让顾问在客户出问题前，多一次介入的机会。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 06 -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">06</span><h2>会话洞察与其他支撑能力</h2></div>
+    <div class="grid g12">
+      ${[
+        ['每日群聊摘要','今天群里聊了什么：议题、结论、待办与未决事项，3 分钟读完。'],
+        ['客户周报','一页看清本周健康变化、关键事件与下周计划，可一键分享。'],
+        ['AI 追问问答','RAG 检索：'+"「星耀最近在抱怨什么？」"+' → 直接回答并附原话引用。'],
+        ['全局搜索','跨客户、跨群搜原话、需求与信号，找回任何一条线索。'],
+        ['推送','每日 08:30 晨报 + P0 预警实时推送（企微 / 飞书）。'],
+        ['权限与审计','顾问只看自己跟进的客户；操作留痕，敏感信息脱敏。']
+      ].map((x,i)=>`<div class="card flat c4"><div class="pain-num">0${i+1}</div><h4 style="margin:8px 0 4px;font-size:13.5px;font-weight:800">${x[0]}</h4><p style="font-size:12px;color:var(--ink2);line-height:1.65;margin:0">${x[1]}</p></div>`).join('')}
+    </div>
+  </div>
+  `;
+}
+/* ============================================================
+   5. VIEW: 技术架构
+============================================================ */
+function vArchitecture(){
+  const steps = [
+    ['01','采集层 · Collector','wecom-local 只读 CLI：conversations / members / history。按会话并发拉取（默认 8 路，1–16 可调），单会话内分页串行。','每 30 分钟增量同步；last_message_id / modify_time 断点续拉；message_id 幂等去重；超 24 小时未更新弹窗提醒', ['macOS 本机企微桌面端','只读','v0.1.1','并发 8 路']],
+    ['02','存储层 · Storage','SQLite（MVP）→ PostgreSQL。原始表：raw_conversation / raw_message / raw_member；业务表见下方数据模型。','原始数据不加工，所有分析结果都能回溯到原始消息', ['SQLite','PostgreSQL','pgvector（可选）']],
+    ['03','标注层 · Enrichment','规则前置（词库 / 正则）→ 大模型结构化抽取（JSON Schema）→ requirement / competitor_signal / sentiment / customer_fact。','按「客户 × 天」窗口并发调用（客户间并行、客户内串行）；低于 0.6 进待确认', ['规则引擎','多模型 API','并发池','JSON 输出']],
+    ['04','分析层 · Analytics','需求聚类去重与热度；情绪指数与拐点；六因子健康分；预警规则；周报 / 晨报生成。','Embedding 相似度 ≥ 0.82 合并为同一问题簇', ['聚类','评分模型','预警规则']],
+    ['05','服务层 · API & 调度','FastAPI REST + APScheduler 定时任务 + 分析任务队列（analysis_job）。','采集 */30min · 增量即时分析 + 每日 18:30 全量 · 聚类 daily · 周报 周一 09:00 · 晨报 08:30', ['Python','FastAPI','APScheduler']],
+    ['06','应用层 · Experience','Web 工作台（本原型）+ 企微 / 飞书推送 + 导出周报。','只读展示与确认交互；发消息等动作仍由顾问在企微完成', ['Web','企微推送','飞书推送']]
+  ];
+  const stack = [
+    ['采集','wecom-local v0.1.1（macOS arm64）','只读本机企微桌面端，LLDB 本地读取；按会话并发 8 路、增量断点续拉'],
+    ['存储','SQLite → PostgreSQL','单机零依赖起步，团队化再升级'],
+    ['模型','多模型可插拔 · 自带 API Key','豆包 / DeepSeek / ChatGPT / 通义千问…统一 OpenAI 兼容协议，主备自动切换'],
+    ['调度','asyncio 并发池 + job 队列','客户级并发 6 路（1–16 可调），窗口级串行，429 退避，断点续跑'],
+    ['后端','Python · FastAPI · APScheduler','REST API + 定时任务'],
+    ['前端','Next.js + Tailwind + ECharts','本原型为纯 HTML 演示，无框架'],
+    ['部署','单机安装包（Tauri + sidecar）','每个实施一台电脑双击安装，数据落本机 SQLite；应用内检查更新']
+  ];
+  const tables = [
+    ['customer','customer_id · name · grade · stage · owner · platforms · logistics · kps · aliases','客户主数据（ID / 名称来自群名解析，等级顾问赋级，其余自动生成）'],
+    ['conversation_map','conversation_id · customer_id · group_kind · confidence · source · bound_by','客户 ↔ 企微群（1:N）：同 ID 多群合并；source = 群名解析 / 手工绑定'],
+    ['message','message_id · conversation_id · sender_id · send_time · content_type · text','原始消息，只读采集'],
+    ['requirement','id · customer_id · kind(impl/opt) · category · module · title · status · priority · evidence · confidence','实施需求 / 优化需求'],
+    ['competitor_signal','id · customer_id · competitor · level · quote · occurred_at · review_status','竞品信号 L1–L4'],
+    ['sentiment_daily','customer_id · date · index · pos_ratio · neg_ratio','日级情绪指数'],
+    ['alert','id · customer_id · type · severity · status · evidence','预警与处理状态'],
+    ['model_provider','id · purpose · provider · model · base_url · api_key_enc · concurrency · priority · status','模型 API 配置（密钥加密存储，脱敏展示）'],
+    ['analysis_job','id · customer_id · window · status · model_used · tokens · cost · retry','并发分析任务（断点续跑 / 重跑失败）']
+  ];
+  const roadmap = [
+    ['第 1–2 周','MVP','wecom-local 采集 · 群名识别客户 & 多群合并 · 客户列表 / 客户 360 · 基础情绪规则', '#3B5BDB'],
+    ['第 3–4 周','需求闭环','LLM 需求抽取 · 需求中心 · 优化需求池 · 每日群聊摘要', '#0E9F8E'],
+    ['第 5–6 周','风险预警','竞品雷达 · 情绪预警 · 健康分 · 企微 / 飞书推送', '#F59E0B'],
+    ['第 7–8 周','增强','优化需求聚类周报 · AI 问答 · 多人权限 · 人工反馈校准', '#7A5AF8']
+  ];
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">设计方案 · 技术架构</div>
+      <h1>整体框架与实现路径</h1>
+      <p class="sub">六层数据管道：从企微桌面端只读采集，到大模型抽取，再到工作台呈现——单机可跑，可平滑升级为团队版。</p>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:6px">
+    <div class="sec-head"><span class="sec-no">01</span><h2>六层数据管道</h2><p>数据自下而上流动，每层职责单一、可替换</p></div>
+    <div class="steps">
+      ${steps.map((s,i)=>`${i? '<div class="step-arrow">↓</div>':''}<div class="step">
+        <div class="step-no">${s[0]}</div>
+        <div style="flex:1">
+          <b class="t">${s[1]}</b>
+          <span class="d">${s[2]}</span>
+          <span class="d" style="color:var(--ink3)">${s[3]}</span>
+          <div class="tags">${s[4].map(t=>`<span class="chip">${t}</span>`).join('')}</div>
+        </div>
+      </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">02</span><h2>技术选型</h2></div>
+    <div class="card" style="padding:6px 18px 10px">
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="width:70px">层级</th><th style="width:290px">推荐选型</th><th>说明</th></tr></thead>
+        <tbody>
+          ${stack.map(s=>`<tr><td><b>${s[0]}</b></td><td style="font-weight:600">${s[1]}</td><td style="color:var(--ink2);font-size:12.5px">${s[2]}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">03</span><h2>核心数据模型</h2><p>9 张表撑起全部核心功能</p></div>
+    <div class="card" style="padding:6px 18px 10px">
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="width:150px">表</th><th>关键字段</th><th style="width:260px">说明</th></tr></thead>
+        <tbody>
+          ${tables.map(t=>`<tr><td><b style="font-family:'SF Mono',Menlo,monospace;font-size:12px">${t[0]}</b></td><td style="color:var(--ink2);font-size:12px;font-family:'SF Mono',Menlo,monospace">${t[1]}</td><td style="color:var(--ink3);font-size:12px">${t[2]}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">04</span><h2>大模型抽取输出示例</h2><p>一次窗口分析（一个群的一天）返回的结构化 JSON</p></div>
+    <div class="grid g12">
+      <div class="card c7" style="padding:14px">
+<pre class="code">{
+  "window": "conversation × day (2026-12-30)",
+  "requirement": [{
+    "kind": "implementation",
+    "category": "基础配置",
+    "title": "美国站店铺授权重新配置",
+    "proposer": "李晓红（财务负责人）",
+    "priority": "P0",
+    "confidence": 0.93,
+    "evidence": [{
+      "message_id": 82001, "time": "10:42",
+      "quote": "我们美国站授权好像过期了..."
+    }]
+  }],
+  "competitor_signal": [{
+    "competitor": "店小秘", "level": 2, "confidence": 0.86,
+    "quote": "我看店小秘可以直接拉亚马逊广告数据"
+  }],
+  "sentiment": [{
+    "message_id": 82001, "sentiment": "negative",
+    "emotion": "着急", "intensity": 3, "target": "实施进度"
+  }],
+  "customer_fact": {
+    "platforms": ["Amazon", "Walmart"],
+    "logistics": ["FBA", "海外仓"],
+    "kps": [{"name": "李晓红", "role": "财务负责人", "confidence": 0.92}]
+  }
+}</pre>
+      </div>
+      <div class="card c5">
+        <div class="card-h"><h3>关键工程要点</h3></div>
+        <ul style="font-size:12.5px;color:var(--ink2);line-height:1.85;margin:0;padding-left:16px">
+          <li><b>增量同步</b>：以 modify_time / last_message_id 断点续拉，message_id 幂等去重</li>
+          <li><b>成本控制</b>：先规则预筛，再对新增消息调用模型；prompt_version + 结果缓存</li>
+          <li><b>并发拉取</b>：采集按会话 8 路并行（1–16 可调）、每页 200 条 + 120ms 节流；支持「同步今日聊天记录」手动触发；超过 24h 未更新弹窗提醒</li>
+          <li><b>并发分析</b>：客户级 6 路并行 + 窗口级串行；429 退避、主备模型切换、断点续跑</li>
+          <li><b>上下文压缩</b>：客户档案 + 历史滚动摘要 + 本窗口原文三层拼装，单次调用控制在 6–8k token</li>
+          <li><b>证据溯源</b>：所有信号存 message_id 数组，界面一键回看原话</li>
+          <li><b>防误报</b>：置信度阈值 0.6 + 人工确认 / 忽略，确认结果回流为标注样本</li>
+          <li><b>只读合规</b>：只读采集、本地存储、手机号脱敏、角色权限、审计日志</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">05</span><h2>并发分析与提示词设计</h2><p>客户级并行、窗口级串行；上下文分层压缩，提示词先定口径</p></div>
+    <div class="grid g12">
+      <div class="card c6">
+        <div class="card-h"><h3>并发调度 · 客户级并行</h3><span class="cap">asyncio 并发池 + analysis_job</span></div>
+        <ul style="font-size:12.5px;color:var(--ink2);line-height:1.85;margin:0;padding-left:16px">
+          <li><b>任务拆分</b>：最小分析单元 =「客户 × 天（窗口）」，状态 pending → running → done / failed</li>
+          <li><b>两级并发</b>：客户之间并行（信号量默认 6，可调 1–16）；同一客户内按窗口串行，保证上下文连贯</li>
+          <li><b>限流退避</b>：按所选模型的 RPM / TPM 令牌桶限速；429 / 5xx 指数退避 1s → 2s → 4s，最多 3 次</li>
+          <li><b>主备切换</b>：主模型超时 60s 或连续失败 2 次 → 自动切到备用模型，记录 model_used</li>
+          <li><b>断点续跑</b>：重启只补跑未完成 / 失败单元，支持一键「只重跑失败单元」</li>
+          <li><b>增量优先</b>：只分析新增消息窗口，老窗口直接读结果缓存</li>
+        </ul>
+        <div class="divider"></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+          <div><div style="font-size:11px;color:var(--ink3)">逐个串行 · 86 客户</div><b class="num" style="font-size:20px;font-weight:800">≈50<small style="font-size:11.5px;color:var(--ink3);font-weight:600"> 分钟</small></b></div>
+          <div><div style="font-size:11px;color:var(--ink3)">客户级并发 6 路</div><b class="num" style="font-size:20px;font-weight:800;color:var(--brand)">≈11<small style="font-size:11.5px;color:var(--ink3);font-weight:600"> 分钟</small></b></div>
+          <div><div style="font-size:11px;color:var(--ink3)">并发 + 增量 + 缓存</div><b class="num" style="font-size:20px;font-weight:800;color:#0E9F8E">≈2<small style="font-size:11.5px;color:var(--ink3);font-weight:600"> 分钟</small></b></div>
+        </div>
+      </div>
+      <div class="card c6">
+        <div class="card-h"><h3>提示词设计 · Prompt v3</h3><span class="cap">口径写进 System，输出锁死 JSON</span></div>
+        <pre class="code">【角色】你是领星 ERP 实施顾问的分析助手，只依据给定聊天记录
+        归纳，不臆测、不补全未出现的信息。
+【口径】实施需求 = 客户要我们做的交付项；
+        优化需求 = 客户对产品的吐槽 / Bug / 缺功能；
+        竞品信号：L1 提及 → L2 对比 → L3 评估 → L4 流失；
+        优先级按「客户等级 × 是否阻塞 × 时间敏感」判定。
+【输入】① 客户档案（等级 / 平台 / KP）
+        ② 历史滚动摘要  ③ 本窗口消息（带 message_id / sender）
+【输出】严格 JSON：requirement / competitor_signal /
+        sentiment / customer_fact
+【约束】每条结论必须引用 message_id；证据不足返回空数组；
+        置信度 0–1；温度 0.1；不输出 JSON 以外的内容</pre>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+          <span class="chip blue">角色与口径</span><span class="chip violet">few-shot 边界样例</span><span class="chip teal">JSON Schema 校验</span><span class="chip amber">prompt_version 入库</span>
+        </div>
+      </div>
+      <div class="card c6">
+        <div class="card-h"><h3>上下文压缩 · 三层拼装</h3><span class="cap">单次调用 ≤ 6–8k token</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;gap:10px;align-items:flex-start"><span class="chip blue" style="min-width:54px;justify-content:center;flex:none">① 档案</span><div style="font-size:12px;color:var(--ink2);line-height:1.6">客户档案：导入三项 + 已生成业务 / KP，约 300 token，所有窗口共用</div></div>
+          <div style="display:flex;gap:10px;align-items:flex-start"><span class="chip violet" style="min-width:54px;justify-content:center;flex:none">② 摘要</span><div style="font-size:12px;color:var(--ink2);line-height:1.6">历史滚动摘要：更早的对话每晚压成「议题 / 结论 / 未决事项」，约 500 token</div></div>
+          <div style="display:flex;gap:10px;align-items:flex-start"><span class="chip teal" style="min-width:54px;justify-content:center;flex:none">③ 原文</span><div style="font-size:12px;color:var(--ink2);line-height:1.6">本窗口消息原文：按天切窗口，保留 message_id、sender、角色标签</div></div>
+        </div>
+        <div class="divider"></div>
+        <ul style="font-size:12.5px;color:var(--ink2);line-height:1.8;margin:0;padding-left:16px">
+          <li><b>消息预筛</b>：去表情、去「收到 / 好的 / 谢谢」等噪声；连续同一发言人合并；单条超 500 字留首尾；@ 与引用保留</li>
+          <li><b>超窗切分</b>：超过预算按天切分 → Map（每天窗口抽取）→ Reduce（客户级汇总去重）</li>
+          <li><b>缓存复用</b>：结果按 conversation_id × date × prompt_version × model 缓存，只重跑新窗口</li>
+        </ul>
+      </div>
+      <div class="card c6">
+        <div class="card-h"><h3>准确性与成本</h3><span class="cap">先规则、后模型；证据不到不给结论</span></div>
+        <ul style="font-size:12.5px;color:var(--ink2);line-height:1.85;margin:0;padding-left:16px">
+          <li><b>规则预筛</b>：词库 / 正则先命中候选窗口，只对候选调模型，省钱且减少漏报</li>
+          <li><b>约束输出</b>：温度 0.1 + JSON Schema + few-shot 边界样例（吐槽 ≠ 需求、询价 ≠ 竞品、催进度 ≠ 投诉）</li>
+          <li><b>证据强制</b>：无 message_id 引用的结论直接丢弃；置信度 &lt; 0.6 进「待确认」</li>
+          <li><b>人审回流</b>：确认 / 忽略 / 改标 → 成为 few-shot 样例与评测集</li>
+          <li><b>换模型先评测</b>：50 条人工标注黄金集回归（准确率 / 召回 / 单客户成本）后再切换</li>
+          <li><b>成本参考</b>：86 客户全量 ≈ 218 次调用 ≈ ¥6；每日增量 &lt; ¥1</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">06</span><h2>部署形态与落地前提</h2></div>
+    <div class="grid g12">
+      <div class="card c4">
+        <div class="pain-num">形态 A · 单机 MVP</div>
+        <h4 style="margin:6px 0 4px;font-size:13.5px">一台常开 Mac mini</h4>
+        <p style="font-size:12px;color:var(--ink2);line-height:1.7;margin:0">采集 + 存储 + 分析 + Web 全在一台机器，SQLite 存储，数据不出本机。</p>
+        <div class="divider"></div>
+        <div style="font-size:11.5px;color:var(--ink3)">适合：1 名顾问先行验证 · 1 周内可跑通</div>
+      </div>
+      <div class="card c4">
+        <div class="pain-num">形态 B · 团队版</div>
+        <h4 style="margin:6px 0 4px;font-size:13.5px">采集机 + 服务器</h4>
+        <p style="font-size:12px;color:var(--ink2);line-height:1.7;margin:0">采集机登录实施公共号 / 各顾问本机采集，汇总到内网服务器（PostgreSQL + API + Web）。</p>
+        <div class="divider"></div>
+        <div style="font-size:11.5px;color:var(--ink3)">适合：团队多顾问使用 · 需要权限与审计</div>
+      </div>
+      <div class="card c4">
+        <div class="pain-num">落地前提</div>
+        <h4 style="margin:6px 0 4px;font-size:13.5px">wecom-local 的边界</h4>
+        <ul style="font-size:11.5px;color:var(--ink2);line-height:1.75;margin:0;padding-left:14px">
+          <li>只读当前登录的企微桌面端账号可见的数据</li>
+          <li>v0.1.1 无 contacts；成员信息来自群成员</li>
+          <li>LLDB 读取，建议低频批量同步（30 分钟）</li>
+          <li>官方验证到企微 5.0.8；本机 5.0.16 实测核心命令可用</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">07</span><h2>迭代路线</h2><p>8 周，4 个里程碑</p></div>
+    <div class="grid g12">
+      ${roadmap.map((r,i)=>`<div class="card flat c3" style="border-top:3px solid ${r[3]}">
+        <div class="pain-num" style="color:${r[3]}">${r[0]}</div>
+        <h4 style="margin:8px 0 5px;font-size:14px;font-weight:800">${r[1]}</h4>
+        <p style="font-size:12px;color:var(--ink2);line-height:1.65;margin:0">${r[2]}</p>
+      </div>`).join('')}
+    </div>
+  </div>
+  `;
+}
+/* ============================================================
+   6. VIEW: 封装与分发
+============================================================ */
+function vDeploy(){
+  const wizard = [
+    ['01','环境自检','已完成','green','检查系统版本（macOS 13+ / Windows 10+）、企业微信桌面版是否安装并已登录、磁盘权限；自动跑一次 wecom-local doctor。','macOS 首次需在「隐私与安全性 → 完全磁盘访问」勾选本应用'],
+    ['02','连接本机企微','已完成','green','安装包已带 wecom-local v0.1.1 sidecar，无需另装；点「检测连接」读取本机会话列表。','发现 962 个会话 · 登录账号 黄嘉俊（六组）'],
+    ['03','识别客户','待确认','amber','扫描群名 → 678 个领星群 → 按 ID 合并成 86 家客户，2 组待确认合并。','预览客户列表 · 处理待确认 →'],
+    ['04','配置模型 API','待配置','indigo','选提供商（豆包 / DeepSeek / OpenAI / 通义千问 / 自定义），填 Base URL、API Key，点「测试连接」。','可先跳过；不配模型也能采集与做规则分析'],
+    ['05','立即同步','待开始','gray','拉取 86 个客户群的今日消息（并发 8 路），进入分析队列。','预计 40 秒 · 完成后自动进工作台']
+  ];
+  const bundles = [
+    ['macOS · Apple 芯片','LX-CustomerInsight-1.0.0-macos-arm64.dmg','约 58 MB · 已签名 / 公证'],
+    ['macOS · Intel','LX-CustomerInsight-1.0.0-macos-x64.dmg','约 61 MB · 已签名 / 公证'],
+    ['Windows · x64','LX-CustomerInsight-1.0.0-win-x64.exe','约 52 MB · NSIS 安装向导']
+  ];
+  const tech = [
+    ['外壳','Tauri 2（Rust）','安装包 50–60 MB，复用系统 WebView；同等功能若用 Electron 要 180 MB+'],
+    ['界面','本原型的 HTML / CSS / JS','单文件页面直接放进 WebView，工作台 UI 不用重写'],
+    ['采集','wecom-local v0.1.1 · 随包 sidecar','按平台内嵌 arm64 / x64 二进制，只读本机企微；版本可单独升级'],
+    ['分析后端','Python FastAPI（PyInstaller 单文件）','复用已完成的分析 / 并发 / 提示词代码，MVP 最快落地'],
+    ['存储','SQLite 单文件','零配置、单文件备份；路径见下方目录'],
+    ['调度','应用内定时器 + job 表','30 分钟增量同步、每日 18:30 全量分析、周一 09:00 周报'],
+    ['模型','用户自己的 API Key','OpenAI 兼容协议，多模型可配；Key 进系统钥匙串 / DPAPI']
+  ];
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">设计方案 · 封装与分发</div>
+      <h1>一个安装包，装完就用自己企微里的数据</h1>
+      <p class="sub">把系统打成桌面应用：双击安装 → 5 步向导 → 用自己电脑上的企微、自己的模型 Key；每个实施顾问一份本地数据，互不干扰。</p>
+    </div>
+    <div class="head-actions"><button class="btn">下载安装包</button><button class="btn primary">模拟首次启动向导</button></div>
+  </div>
+
+  <div class="sec" style="margin-top:6px">
+    <div class="sec-head"><span class="sec-no">01</span><h2>交付形态</h2><p>安装包 → 本地应用 → 本机企微（只读）→ 本地库 → 你自己的模型 API</p></div>
+    <div class="card">
+      <div class="flow">
+        <div class="flow-n"><b>安装包</b><small>LX-CustomerInsight-1.0.0.dmg / .exe，约 55 MB，内含应用和 wecom-local sidecar</small></div>
+        <div class="flow-a">→</div>
+        <div class="flow-n"><b>桌面应用（Tauri）</b><small>工作台界面 + 本地 API + 同步 / 分析调度器，双击图标即开</small></div>
+        <div class="flow-a">→</div>
+        <div class="flow-n"><b>wecom-local（只读）</b><small>读本机企业微信桌面端的会话、群成员、消息，绝不发消息、不改群</small></div>
+        <div class="flow-a">→</div>
+        <div class="flow-n"><b>本地 SQLite</b><small>data.db 存客户、群、消息、分析结果，数据不出这台电脑</small></div>
+        <div class="flow-a">→</div>
+        <div class="flow-n"><b>你的模型 API</b><small>只发送压缩后的分析片段到你配置的 Key；换模型不用重装</small></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">02</span><h2>首次启动 · 5 步向导</h2><p>从装好到看到第一份客户分析，约 5 分钟</p></div>
+    <div class="steps">
+      ${wizard.map((s,i)=>`${i?'<div class="step-arrow">↓</div>':''}<div class="step">
+        <div class="step-no">${s[0]}</div>
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b class="t">${s[1]}</b><span class="badge ${s[3]}">${s[2]}</span></div>
+          <span class="d">${s[4]}</span>
+          <span class="d" style="color:var(--ink3)">${s[5]}</span>
+        </div>
+      </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">03</span><h2>安装包里有什么 · 数据放在哪</h2><p>一个 .app / 一个 .exe，加一个本地数据目录，没有服务器依赖</p></div>
+    <div class="grid g12">
+      <div class="card c7">
+        <div class="card-h"><h3>目录结构</h3><span class="cap">macOS 示例 · Windows 同理</span></div>
+        <pre class="code">LingxingCustomerInsight.app          <span class="c"># 拖进「应用程序」即可</span>
+├─ MacOS/LingxingCustomerInsight     <span class="c"># 主程序（Tauri · 工作台）</span>
+├─ MacOS/wecom-local                 <span class="c"># 只读采集 sidecar v0.1.1</span>
+└─ Resources/ui/                    <span class="c"># 工作台界面（本原型）</span>
+
+<span class="k">~/Library/Application Support/LingxingCustomerInsight/</span>
+├─ data.db      <span class="c"># SQLite：客户 / 群 / 消息 / 分析</span>
+├─ config.json  <span class="c"># 模型与同步配置（不含 Key）</span>
+└─ logs/        <span class="c"># 运行日志（已脱敏）</span>
+
+<span class="k">%APPDATA%\\LingxingCustomerInsight\\</span>  <span class="c"># Windows 数据目录</span></pre>
+      </div>
+      <div class="card c5">
+        <div class="card-h"><h3>首次运行清单</h3></div>
+        <div class="kv"><span>安装耗时</span><b>约 30 秒（拖入 / 下一步）</b></div>
+        <div class="kv"><span>前置条件</span><b>本机企业微信桌面版已安装并登录</b></div>
+        <div class="kv"><span>系统权限</span><b>macOS 完全磁盘访问 · 仅首次授权</b></div>
+        <div class="kv"><span>向导耗时</span><b>约 5 分钟（含配模型 Key）</b></div>
+        <div class="kv"><span>卸载</span><b>删除应用；数据目录可选保留 / 清空</b></div>
+        <div class="divider"></div>
+        <div class="note">不装 Python、不装数据库、不配环境变量：wecom-local 与分析后端都已打进安装包，同事只需要双击。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">04</span><h2>分发 · 升级 · 团队配置包</h2><p>发一个链接就能装，升级不用重新配置</p></div>
+    <div class="grid g12">
+      <div class="card c7" style="padding:8px 18px 10px">
+        <div class="card-h" style="padding:10px 4px 0"><h3>安装包</h3><span class="cap">v1.0.0 · 2026-12</span></div>
+        <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>平台</th><th>文件</th><th>说明</th></tr></thead>
+          <tbody>
+            ${bundles.map(b=>`<tr><td style="font-size:12.5px"><b>${b[0]}</b></td><td style="font-size:12px" class="mono">${b[1]}</td><td style="font-size:12px;color:var(--ink2)">${b[2]}</td></tr>`).join('')}
+          </tbody>
+        </table>
+        </div>
+        <div style="font-size:12px;color:var(--ink2);line-height:1.75;margin-top:10px">
+          <b>发放方式：</b>内网下载页 / 飞书群文件，发链接 + 二维码即可；组长统一发同一个版本，避免口径不一致。<br>
+          <b>升级：</b>应用内「检查更新」→ 发现 1.1.0 → 下载差量包 → 重启完成；data.db 自动迁移，历史数据、模型配置、客户等级全部保留。<br>
+          <b>团队配置包：</b>组长可导出 <span class="mono">config-pack.json</span>（客户等级表、字段值映射词典、提示词模板、并发参数），新同事首次向导里「导入配置包」，一次对齐全组口径。
+        </div>
+      </div>
+      <div class="card c5">
+        <div class="card-h"><h3>为什么不用服务器</h3></div>
+        <div class="kv"><span>数据归属</span><b>每个人只分析自己群里的事，库在本地</b></div>
+        <div class="kv"><span>部署成本</span><b>零服务器、零运维、零账号体系</b></div>
+        <div class="kv"><span>模型成本</span><b>各自配自己的 Key，费用自己看得见</b></div>
+        <div class="kv"><span>升级路径</span><b>需要团队共享时再加轻量云端同步（可选）</b></div>
+        <div class="divider"></div>
+        <div class="note">代价是：同事之间不共享客户库。需要协同的部分（客户等级、需求池、周报）用「配置包 + 导出」或后续云端同步解决。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">05</span><h2>安全与合规</h2><p>只读、本地、Key 不外泄</p></div>
+    <div class="grid g12">
+      <div class="card c3 flat"><h4 style="margin:0 0 6px;font-size:13.5px;font-weight:800">只读采集</h4><p style="font-size:12px;color:var(--ink2);line-height:1.7;margin:0">wecom-local 只读本机企微本地缓存，不能发消息、不能改群、不能加好友；只看你本来就在的群。</p></div>
+      <div class="card c3 flat"><h4 style="margin:0 0 6px;font-size:13.5px;font-weight:800">Key 进钥匙串</h4><p style="font-size:12px;color:var(--ink2);line-height:1.7;margin:0">API Key 存 macOS 钥匙串 / Windows DPAPI，界面只显示 sk-••••3f9a；导出的配置包里不含 Key。</p></div>
+      <div class="card c3 flat"><h4 style="margin:0 0 6px;font-size:13.5px;font-weight:800">数据不出本机</h4><p style="font-size:12px;color:var(--ink2);line-height:1.7;margin:0">原始消息只落本地 SQLite；发给模型的是压缩后的片段，服务地址由你自己配置。</p></div>
+      <div class="card c3 flat"><h4 style="margin:0 0 6px;font-size:13.5px;font-weight:800">隐私打码</h4><p style="font-size:12px;color:var(--ink2);line-height:1.7;margin:0">日志脱敏；手机号、身份证、银行卡等敏感字段在送模型前自动打码，可按客户关闭。</p></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">06</span><h2>技术选型与落地节奏</h2><p>两周先让组内同事装上用起来，再打磨正式版</p></div>
+    <div class="grid g12">
+      <div class="card c8" style="padding:8px 18px 10px">
+        <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th style="width:92px">层</th><th style="width:210px">选型</th><th>为什么</th></tr></thead>
+          <tbody>
+            ${tech.map(t=>`<tr><td><b>${t[0]}</b></td><td style="font-size:12.5px">${t[1]}</td><td style="font-size:12.5px;color:var(--ink2)">${t[2]}</td></tr>`).join('')}
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="card c4">
+        <div class="card-h"><h3>两周 MVP 清单</h3><span class="cap">先跑通再美化</span></div>
+        <div class="kv"><span>第 1 周</span><b>打包壳 + sidecar + 首次向导</b></div>
+        <div class="kv"><span>第 1 周</span><b>群名识别客户 + 合并预览</b></div>
+        <div class="kv"><span>第 2 周</span><b>同步 / 并发分析接上页面</b></div>
+        <div class="kv"><span>第 2 周</span><b>发给 3 位实施同事试用</b></div>
+        <div class="divider"></div>
+        <button class="btn primary" style="width:100%;justify-content:center">生成安装包清单</button>
+      </div>
+    </div>
+  </div>
+  `;
+}
+
+/* ============================================================
+   7. VIEW: 客户信息字段规范
+============================================================ */
+function vFields(){
+  const srcPill = s => s==='群名解析' ? '<span class="badge teal">群名解析</span>' : s==='用户导入' ? '<span class="badge gray">用户导入</span>' : s==='自动生成' ? '<span class="badge violet">自动生成</span>' : '<span class="badge indigo">自动 + 确认</span>';
+  const groupRows = [
+    ['901113 深圳市星耀跨境科技有限公司&amp;领星ERP服务群','901113','深圳市星耀跨境科技有限公司','服务群','blue','→ 客户 901113 · 新建'],
+    ['领星ERP-901113 星耀跨境-财务群','901113','星耀跨境','财务群','violet','→ 同 ID · 并入 901113'],
+    ['【星耀】901113 领星软件-供应链群','901113','星耀','供应链群','teal','→ 同 ID · 并入 901113'],
+    ['158787 星球实业&amp;领星软件服务群','158787','星球实业','服务群','blue','→ 客户 158787 · 新建']
+  ];
+  const rules = [
+    ['1','圈候选群','群名命中词库（领星 / 领星ERP / 领星软件 / 领星跨境 / LX…，可在设置里维护），且不是全员内部群（群名含「领星内部 / 实施部 / 六组」等直接排除）。'],
+    ['2','抽客户 ID','正则 (?&lt;!\\d)(\\d{6,8})(?!\\d) 取最靠前的 6–8 位数字；年份（2026）、规格（100×200）、电话号码不取。没抽到 → 标「无 ID 群」进待确认。'],
+    ['3','切出公司名','去掉 ID 和修饰词（领星 / 领星ERP / 领星软件 / ERP / 服务群 / 实施群 / 项目群 / 交付群 / 对接群）及 &amp; - _ × 【】 等分隔符，剩下的就是公司名。'],
+    ['4','归一化后比对','全角转半角、英文统一小写、繁转简、去多余空格后再比较；展示仍保留群名里的原始写法。'],
+    ['5','同 ID 自动合并','以客户 ID 为主键合并为 1 个客户；客户名取最完整的写法（带「有限公司 / 科技 / 贸易 / 实业」优先），其余写法进「客户别名」。'],
+    ['6','给群打类型','按群名关键词判断：财务群 / 供应链群 / 采购群 / 仓管群 / 运营群 / 广告群 / 老板群 / 项目群 / 服务群，挂在客户下。']
+  ];
+  const rows = [
+    ['客户身份 · 群名解析自动生成', null, null, null],
+    ['客户ID','文本 · 主键','群名解析','群名里的 6–8 位数字，如 901113；同 ID 多群合并为同一客户；无 ID 的群进待确认'],
+    ['客户名称','文本','群名解析','群名去掉 ID / 领星 / 群类型后的公司名，如「深圳市星耀跨境科技有限公司」；多群取最完整写法'],
+    ['客户等级','枚举 S/A/B/C','用户导入','默认 B，顾问赋级或导入覆盖；S 战略 · A 重点 · B 常规 · C 长尾'],
+    ['客户别名','列表','群名解析','群名里出现的其他写法：「星耀跨境」「星耀」'],
+    ['业务特征 · 消息自动生成', null, null, null],
+    ['平台','多选','自动生成','亚马逊 / Walmart / TikTok Shop / Shoppe / 独立站…'],
+    ['配送方式','多选','自动生成','FBA / FBM / 三方仓 / 海外仓 / 自发货 / 头程'],
+    ['主营品类','文本','自动生成','3C 配件 / 家居用品 / 服饰 / 户外用品…'],
+    ['主要站点','文本','自动生成','北美 / 欧洲 / 日本 / 东南亚 / 全站点'],
+    ['关键人物 · 消息自动生成', null, null, null],
+    ['主要 KP','列表','自动生成','姓名 + 角色 + 微信号 + 置信度 + 证据原话；角色：老板 / 财务负责人 / 供应链负责人 / 运营负责人 / IT 对接人'],
+    ['服务群 · 群名解析自动生成', null, null, null],
+    ['关联服务群','列表','群名解析','同 ID 合并进来的所有群 + 群类型 + 成员数；支持手工绑定 / 解绑 / 拆分'],
+    ['群类型','枚举','群名解析','服务群 / 财务群 / 供应链群 / 采购群 / 仓管群 / 运营群 / 广告群 / 老板群 / 项目群'],
+    ['补充字段 · 推荐保留', null, null, null],
+    ['所属顾问','文本','用户导入','当前登录顾问（默认本人），决定数据可见范围'],
+    ['实施状态','枚举：实施中 / 已验收','用户导入','只有两个状态：实施中、已验收（默认实施中）；支持表格导入：客户ID + 实施状态两列，批量更新'],
+    ['使用板块','多选','自动生成','已开通模块：订单 / 采购 / 库存 / FBA / 广告 / 财务 / 报表；客户列表可按板块筛选'],
+    ['合作开始日期','日期','用户导入','签约或首次上线日期（可从最早群的创建时间推断）'],
+    ['最近活跃时间','时间','自动生成','最后一条客户消息时间（多群取最大值）'],
+    ['健康分 / 风险标签','数值 / 标签','自动生成','0–100 分 + 风险标签（竞品风险、情绪风险…），按客户合并多群消息计算']
+  ];
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">设计方案 · 客户信息字段</div>
+      <h1>客户基础信息字段规范</h1>
+      <p class="sub">客户不用手建：从企微群名自动认出客户，同 ID 的多个群自动合并；客户等级顾问赋级，业务和 KP 从消息里自动长出来。</p>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:6px">
+    <div class="card">
+      <div class="src-legend">
+        <span><i class="src-sq" style="background:#0E9F8E"></i>群名解析（客户列表自动生成）</span>
+        <span><i class="src-sq" style="background:#94A3B8"></i>用户导入 / 赋级</span>
+        <span><i class="src-sq" style="background:#7A5AF8"></i>消息自动生成（带置信度与证据）</span>
+        <span><i class="src-sq" style="background:#4C6FFF"></i>自动生成 + 人工确认</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--ink2);line-height:1.75;margin:12px 0 0">客户列表不再从 Excel 开始：系统读取 wecom-local 的会话列表，按企微群命名习惯「<b>ID + 公司名 + 领星服务群</b>」（顺序、分隔符不限）自动抽出客户 ID 和公司名，直接生成客户列表；同一个 ID 的多个群（服务群、财务群、供应链群…）自动合并到同一家客户名下。顾问只需要补一个<b>客户等级</b>。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">01</span><h2>从群名到客户 · 示例</h2><p>同一个 ID 的三个群 → 合并成一家客户</p></div>
+    <div class="card" style="padding:6px 18px 10px">
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="width:36%">企微群名（示例）</th><th style="width:76px">客户ID</th><th style="width:20%">公司名</th><th style="width:90px">群类型</th><th>归并结果</th></tr></thead>
+        <tbody>
+          ${groupRows.map(g=>`<tr>
+            <td style="font-size:12.5px">${g[0]}</td>
+            <td class="num" style="font-size:12.5px"><b>${g[1]}</b></td>
+            <td style="font-size:12.5px">${g[2]}</td>
+            <td><span class="chip ${g[4]}">${g[3]}</span></td>
+            <td style="font-size:12px;color:var(--ink2)">${g[5]}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+    <div class="card flat" style="margin-top:12px;border-left:3px solid #0E9F8E">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <div class="c-ava" style="width:44px;height:44px;border-radius:13px;font-size:15px;background:#E8871E">星耀</div>
+        <div style="flex:1;min-width:240px">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">深圳市星耀跨境科技有限公司</b><span class="badge teal">客户ID 901113</span><span class="badge gray">待赋级</span></div>
+          <div style="font-size:12px;color:var(--ink3);margin-top:3px">自动合并 3 个群 · 去重成员 18 人 · 别名：星耀跨境 / 星耀</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><span class="chip blue">服务群 · 12 人</span><span class="chip violet">财务群 · 5 人</span><span class="chip teal">供应链群 · 4 人</span></div>
+        </div>
+        <button class="btn sm">拆分群</button><button class="btn sm">改名</button>
+      </div>
+    </div>
+    <div class="note" style="margin-top:10px">合并对分析的意义：情绪指数、需求、竞品信号都按「客户」聚合，而不是按群——财务群的抱怨 + 供应链群的诉求，都会落到同一份客户档案里；每条证据仍记录来自哪个群。</div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">02</span><h2>群名解析规则</h2><p>先圈群 → 抽 ID → 切公司名 → 归一化 → 同 ID 合并 → 给群打类型</p></div>
+    <div class="steps">
+      ${rules.map((r,i)=>`${i?'<div class="step-arrow">↓</div>':''}<div class="step">
+        <div class="step-no">${r[0]}</div>
+        <div style="flex:1"><b class="t">${r[1]}</b><span class="d">${r[2]}</span></div>
+      </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">03</span><h2>多群合并与冲突处理</h2><p>同 ID 自动并，拿不准的进待确认队列</p></div>
+    <div class="grid g12">
+      <div class="card c7">
+        <div class="card-h"><h3>合并规则</h3><span class="cap">客户 1 条 · 群 N 个</span></div>
+        <div class="kv"><span>合并主键</span><b>客户 ID（6–8 位）；无 ID 时用「公司名归一化 + 成员重合度 ≥ 60%」出候选</b></div>
+        <div class="kv"><span>合并范围</span><b>群、群成员（按 sender_id 去重）、消息、需求证据、情绪曲线、KP</b></div>
+        <div class="kv"><span>客户名</span><b>取最完整的写法；其他写法写进别名</b></div>
+        <div class="kv"><span>冲突 ① 同 ID 不同名</span><b>保留并标「名称冲突」，提示复核</b></div>
+        <div class="kv"><span>冲突 ② 同名不同 ID</span><b>默认不合并，进待确认队列人工选</b></div>
+        <div class="kv"><span>冲突 ③ 合并错了</span><b>「拆分」一键还原，群回到未归属</b></div>
+        <div class="kv"><span>手工操作</span><b>任意群可手动绑定到已有客户 / 新建客户 / 忽略</b></div>
+      </div>
+      <div class="card c5">
+        <div class="card-h"><h3>待确认队列</h3><span class="badge amber">2 组待确认</span></div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip amber">无 ID 群</span><span class="badge gray">相似度 87%</span></div>
+          <b style="font-size:12.5px">【星耀】财务对接群（群名无数字）</b>
+          <div class="k-meta"><span>建议并入 901113 星耀跨境</span><span>成员重合 9/12</span></div>
+          <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm primary">合并</button><button class="btn sm">忽略</button></div>
+        </div>
+        <div class="kcard" style="margin-top:10px">
+          <div class="k-top"><span class="chip red">同名不同 ID</span><span class="badge gray">待定</span></div>
+          <b style="font-size:12.5px">10437456 星球实业 &amp; 158787 星球实业</b>
+          <div class="k-meta"><span>两个 ID · 名称一样</span><span>成员重合 0</span></div>
+          <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm">不是同一家 · 保留两个</button><button class="btn sm primary">是同一家 · 合并</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">04</span><h2>字段清单</h2><p>4 类来源：群名解析 / 用户赋级 / 消息自动生成 / 自动 + 人工确认</p></div>
+    <div class="card" style="padding:6px 18px 10px">
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="width:130px">字段</th><th style="width:110px">类型</th><th style="width:104px">来源</th><th>说明与示例</th></tr></thead>
+        <tbody>
+          ${rows.map(r=>{
+            if(r[1]===null) return `<tr><td colspan="4" style="padding:14px 10px 6px;font-size:11.5px;font-weight:700;color:var(--ink3);letter-spacing:.04em">${r[0]}</td></tr>`;
+            return `<tr><td><b>${r[0]}</b></td><td style="color:var(--ink2);font-size:12px">${r[1]}</td><td>${srcPill(r[2])}</td><td style="color:var(--ink2);font-size:12.5px">${r[3]}</td></tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      </div>
+      <div class="note" style="margin:10px 4px 8px">实施状态支持表格导入：客户列表页点「⇪ 导入实施状态」→ 选 CSV（Excel 另存为 CSV）→ 按客户ID / 客户名称匹配 → 回执「更新 N 条 / 跳过 M 条」。只认「实施中」「已验收」两个值，默认实施中。</div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">05</span><h2>自动识别怎么做的</h2><p>群名给身份，消息给业务和人物</p></div>
+    <div class="grid g12">
+      <div class="card c6">
+        <div class="card-h"><h3>客户业务：平台 / 配送方式</h3></div>
+        <ul style="font-size:12.5px;color:var(--ink2);line-height:1.85;margin:0;padding-left:16px">
+          <li>从授权、物流、渠道相关关键词中抽取：如 "亚马逊美国站授权"、"走 FBA"、"第三方仓"</li>
+          <li>出现 ≥ 2 次或由权威角色（老板 / 运营负责人）提及才写入</li>
+          <li>输出为标签集合：<span class="chip blue">Amazon</span> <span class="chip blue">Walmart</span> <span class="chip teal">FBA</span> <span class="chip teal">海外仓</span></li>
+          <li>每条标签附证据原话，顾问可确认 / 删改</li>
+        </ul>
+      </div>
+      <div class="card c6">
+        <div class="card-h"><h3>主要 KP：姓名 + 角色</h3></div>
+        <ul style="font-size:12.5px;color:var(--ink2);line-height:1.85;margin:0;padding-left:16px">
+          <li>识别信号：群昵称 / 备注、自我介绍（"我是财务"）、@ 称呼、发言语境（"财务这边需要…"）</li>
+          <li>角色词典：老板 / 总经理、财务负责人、供应链负责人、运营负责人、IT / 系统对接人、采购负责人</li>
+          <li>输出：姓名 + 角色 + 微信号 + 置信度 + 证据；<b>老板发言权重 ×2</b></li>
+          <li>群里存在多位同名成员时，用 sender_id 区分，避免张冠李戴</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head"><span class="sec-no">06</span><h2>客户档案卡 · 示例</h2><p>以上各字段在界面上的最终呈现</p></div>
+    <div class="card">
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <div class="c-ava" style="width:48px;height:48px;border-radius:14px;font-size:16px;background:#E8871E">星耀</div>
+        <div style="flex:1;min-width:220px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <b style="font-size:17px">深圳市星耀跨境科技有限公司</b>
+            <span class="grade S" style="width:26px;height:26px;font-size:13px;border-radius:8px">S</span>
+            <span class="badge green">已验收</span>
+            <span class="badge red">风险 · 58 分</span>
+          </div>
+          <div style="font-size:12px;color:var(--ink3);margin-top:3px">客户ID 901113 · 所属顾问 黄嘉俊 · 合作 14 个月 · 关联服务群 3 个（18 人）</div>
+        </div>
+        <div class="head-actions"><button class="btn sm">生成周报</button><button class="btn sm primary">发起跟进</button></div>
+      </div>
+      <div class="divider"></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
+        <div><div style="font-size:11px;color:var(--ink3);margin-bottom:5px">平台</div><div style="display:flex;gap:5px;flex-wrap:wrap"><span class="chip blue">Amazon</span><span class="chip blue">Walmart</span></div></div>
+        <div><div style="font-size:11px;color:var(--ink3);margin-bottom:5px">配送方式</div><div style="display:flex;gap:5px;flex-wrap:wrap"><span class="chip teal">FBA</span><span class="chip teal">海外仓</span></div></div>
+        <div><div style="font-size:11px;color:var(--ink3);margin-bottom:5px">主营品类</div><div style="font-size:13px;font-weight:600">3C 配件</div></div>
+        <div><div style="font-size:11px;color:var(--ink3);margin-bottom:5px">主要站点</div><div style="font-size:13px;font-weight:600">北美 · 欧洲</div></div>
+      </div>
+      <div class="divider"></div>
+      <div style="font-size:11.5px;color:var(--ink3);margin-bottom:2px">主要 KP · 自动识别</div>
+      <div class="person"><div class="p-ava">陈</div><div class="p-info"><div class="p-name">陈建国 <span class="badge gray" style="margin-left:4px">老板</span></div><div class="p-role">"我们老板说下了单要看到全链路" · 12-18 群聊</div></div><div class="p-conf"><b>96%</b>置信度</div></div>
+      <div class="person"><div class="p-ava">李</div><div class="p-info"><div class="p-name">李晓红 <span class="badge gray" style="margin-left:4px">财务负责人</span></div><div class="p-role">"我是财务这边的，对账单要按这个口径" · 12-11 群聊</div></div><div class="p-conf"><b>92%</b>置信度</div></div>
+      <div class="person"><div class="p-ava">王</div><div class="p-info"><div class="p-name">王强 <span class="badge gray" style="margin-left:4px">供应链负责人</span></div><div class="p-role">负责采购与头程，常在群内确认 FBA 发货单</div></div><div class="p-conf"><b>88%</b>置信度</div></div>
+    </div>
+  </div>
+  `;
+}
+/* ============================================================
+   8. VIEW: 工作台总览
+============================================================ */
+function vDashboard(){
+  const kpi = (label, ico, bg, col, num, unit, foot, sp, spCol) => `
+    <div class="card kpi">
+      <div class="k-top"><span>${label}</span><span class="k-ico" style="background:${bg};color:${col}"><svg viewBox="0 0 24 24">${ico}</svg></span></div>
+      <div class="k-num num">${num}${unit?`<small>${unit}</small>`:''}</div>
+      <div class="k-foot">${foot}</div>
+      <div class="k-spark">${spark(sp, spCol)}</div>
+    </div>`;
+  const alertIco = '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>';
+  const risk = [
+    ['CUS-1005','泉州海丝供应链有限公司','海丝','#D9534F','A',41,'流失预警','L4 竞品信号 · 老板提到换系统'],
+    ['CUS-1001','深圳市星耀跨境科技有限公司','星耀','#E8871E','S',58,'风险','KP 连续负面 · 竞品对比 L2'],
+    ['CUS-1006','杭州云栖户外用品有限公司','云栖','#3E9E6B','A',66,'需关注','负面占比 43% · 需求逾期 2 天'],
+    ['CUS-1003','义乌市晨光饰品有限公司','晨光','#2BA49A','B',74,'需关注','3 个需求待处理 · 情绪走弱']
+  ];
+  const feeds = [
+    ['#E5484D','泉州海丝供应链','出现「退费 / 换系统」流失信号','P0 · 12-29 16:20'],
+    ['#E5484D','深圳星耀跨境','财务负责人连续 2 天负面情绪','P0 · 12-30 10:42'],
+    ['#F59E0B','杭州云栖户外','连续 2 天负面占比 > 40%','P1 · 12-29'],
+    ['#94A3B8','厦门鹭岛服饰','群聊 7 天无互动（沉默预警）','P2 · 12-30']
+  ];
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">界面原型 · 01</div>
+      <h1>工作台总览</h1>
+      <p class="sub">早上 8:30 打开，先看今天最需要你关注的 5 件事。</p>
+    </div>
+    <div class="head-actions">
+      <button class="btn">导出晨报</button>
+      <button class="btn primary">我的客户</button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    ${kpi('服务中客户', IC.users, '#EEF1FF', '#3B5BDB', 86, '', '<span class="delta up">+3</span> 本周新增', [72,76,78,80,82,83,86], '#4C6FFF')}
+    ${kpi('风险 / 流失预警客户', alertIco, '#FEECEB', '#E5484D', 7, '', '<span class="delta down">+2</span> 较上周', [3,4,4,5,5,6,7], '#E5484D')}
+    ${kpi('待处理需求', IC.check, '#E6F7F5', '#0E9F8E', 23, '', 'P0 级 3 条', [18,19,20,19,21,22,23], '#0E9F8E')}
+    ${kpi('本周竞品信号', IC.radar, '#FFF3E0', '#B45309', 6, '', 'L3+ 高风险 2 条', [2,3,2,4,3,5,6], '#F59E0B')}
+    ${kpi('今日负面预警', IC.smile, '#F2EEFF', '#5B34D6', 4, '', '待处理 3 条', [1,2,1,3,2,3,4], '#7A5AF8')}
+  </div>
+
+  <div class="grid g12">
+    <div class="card c8">
+      <div class="card-h">
+        <h3>客户情绪指数 · 近 30 天</h3>
+        <span class="cap">全部客户 · 指数 0–100 · 最新 <b style="color:var(--ink);font-size:13px" class="num">72</b> <span class="delta up">+4</span></span>
+      </div>
+      ${lineChart({series:[{values:SENTI_30, color:'#4C6FFF'}], labels:D30, h:236, yMin:20, yMax:100, labelEvery:5, pid:'senti', mark:{index:25, value:58, text:'12-26 低点 58', color:'#E5484D', anchor:'middle'}})}
+    </div>
+    <div class="card c4">
+      <div class="card-h"><h3>客户健康分布</h3><span class="cap">86 家客户</span></div>
+      <div style="display:flex;align-items:center;gap:22px;flex-wrap:wrap;justify-content:center;padding-top:6px">
+        ${donut([{v:62,c:'#12B76A'},{v:17,c:'#F59E0B'},{v:5,c:'#F97316'},{v:2,c:'#E5484D'}], {size:168, stroke:20, center:'86', sub:'客户总数'})}
+        <div class="legend" style="flex:1;min-width:128px">
+          <div class="lg"><i class="sw" style="background:#12B76A"></i>健康 <b>62</b></div>
+          <div class="lg"><i class="sw" style="background:#F59E0B"></i>需关注 <b>17</b></div>
+          <div class="lg"><i class="sw" style="background:#F97316"></i>风险 <b>5</b></div>
+          <div class="lg"><i class="sw" style="background:#E5484D"></i>流失预警 <b>2</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid g12" style="margin-top:16px">
+    <div class="card c4">
+      <div class="card-h"><h3>实施需求分布</h3><span class="cap">本月新增 40 条</span></div>
+      ${hbar('基础配置',12,12,'#4C6FFF')}
+      ${hbar('数据初始化',8,12,'#7A5AF8')}
+      ${hbar('流程搭建',7,12,'#0E9F8E')}
+      ${hbar('培训赋能',6,12,'#F59E0B')}
+      ${hbar('系统对接',4,12,'#12B76A')}
+      ${hbar('权限报表',3,12,'#94A3B8')}
+    </div>
+    <div class="card c4">
+      <div class="card-h"><h3>优化需求 · 模块分布</h3><span class="cap">76 条反馈 · 22 个问题</span></div>
+      ${hbar('财务',9,9,'#7A5AF8')}
+      ${hbar('FBA',7,9,'#4C6FFF')}
+      ${hbar('库存',6,9,'#0E9F8E')}
+      ${hbar('订单',5,9,'#F59E0B')}
+      ${hbar('广告',4,9,'#12B76A')}
+      ${hbar('设置',3,9,'#94A3B8')}
+    </div>
+    <div class="card c4">
+      <div class="card-h"><h3>竞品信号 · 近 30 天</h3><span class="cap">共 22 次提及</span></div>
+      ${hbar('店小秘',9,9,'#F59E0B')}
+      ${hbar('马帮',6,9,'#E5484D')}
+      ${hbar('易仓',3,9,'#94A3B8')}
+      ${hbar('通途',2,9,'#94A3B8')}
+      ${hbar('积加',2,9,'#94A3B8')}
+      <div style="margin-top:10px;text-align:right"><a href="#/competitor" style="font-size:11.5px;color:var(--brand);font-weight:600">进入竞品雷达 →</a></div>
+    </div>
+  </div>
+
+  <div class="grid g12" style="margin-top:16px">
+    <div class="card c7">
+      <div class="card-h"><h3>风险客户 · 需优先跟进</h3><a href="#/customers" class="more">全部 86 家 →</a></div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>客户</th><th>等级</th><th>健康分</th><th>主要风险信号</th></tr></thead>
+          <tbody>
+            ${risk.map(r=>`<tr class="link" onclick="location.hash='#/customer'">
+              <td><div class="cust"><div class="c-ava" style="background:${r[3]}">${r[2]}</div><div><div class="c-name">${r[1]}</div><div class="c-id">${r[0]}</div></div></div></td>
+              <td><span class="grade ${r[4]}">${r[4]}</span></td>
+              <td><div class="health"><div class="h-track"><div class="h-fill" style="width:${r[5]}%;background:${healthColor(r[5])}"></div></div><b class="num">${r[5]}</b></div></td>
+              <td style="font-size:12px;color:var(--ink2)">${r[7]}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card c5">
+      <div class="card-h"><h3>实时预警</h3><span class="cap">4 条待处理</span></div>
+      ${feeds.map(f=>`<div class="feed">
+        <span class="ft-dot" style="background:${f[0]}"></span>
+        <div><div class="ft"><b>${f[1]}</b> · ${f[2]}</div><div class="fm">${f[3]}</div></div>
+      </div>`).join('')}
+    </div>
+  </div>
+  `;
+}
+/* ============================================================
+   9. VIEW: 客户列表
+============================================================ */
+function sentiColor(v){ return v>=70 ? C.green : v>=55 ? C.amber : C.red; }
+function compBadge(t){
+  if(!t || t==='—') return '<span class="muted">—</span>';
+  const cls = t.includes('L4') ? 'red' : t.includes('L3') ? 'amber' : t.includes('L2') ? 'indigo' : 'gray';
+  return `<span class="badge ${cls}">${t}</span>`;
+}
+let custFilter = { q:'', grade:'全部', stage:'全部', status:'全部', module:'全部', biz:'全部' };
+const CUST_MODULES = ['订单','采购','库存','FBA','广告','财务','报表'];
+const CUST_BIZ = ['Amazon','Walmart','TikTok Shop','Temu','Shopee','独立站','FBA','FBM','三方仓','海外仓','自发货'];
+const CUST_STAGE = ['实施中','已验收'];
+const CUST_STATUS = ['流失预警','风险','需关注','健康'];
+function custFilterActive(){ return custFilter.q.trim()!=='' || ['grade','stage','status','module','biz'].some(k=>custFilter[k]!=='全部'); }
+function setCustFilter(k,v){
+  custFilter[k]=v; render();
+  if(k==='q'){ const el=document.getElementById('custSearch'); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(e){} } }
+}
+function resetCustFilter(){ custFilter = { q:'', grade:'全部', stage:'全部', status:'全部', module:'全部', biz:'全部' }; render(); }
+function custMatch(c){
+  if(custFilter.q.trim()){ const q=custFilter.q.trim().toLowerCase(); const hay=(c.name+' '+c.id+' '+(c.ab||'')).toLowerCase(); if(!hay.includes(q)) return false; }
+  if(custFilter.grade!=='全部' && c.grade!==custFilter.grade) return false;
+  if(custFilter.stage!=='全部' && c.stage!==custFilter.stage) return false;
+  if(custFilter.status!=='全部' && c.status!==custFilter.status) return false;
+  if(custFilter.module!=='全部' && !(c.modules||[]).includes(custFilter.module)) return false;
+  if(custFilter.biz!=='全部' && !(c.platforms||[]).includes(custFilter.biz) && !(c.logistics||[]).includes(custFilter.biz)) return false;
+  return true;
+}
+function vCustomers(){
+  const rows = [...CUSTOMERS].sort((a,b)=>a.health-b.health).filter(custMatch);
+  const importModalHTML = `
+  <div class="modal-mask" onclick="if(event.target===this) closeImportModal()">
+    <div class="modal" style="width:560px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <span class="badge indigo">表格导入</span>
+        <span style="font-size:11.5px;color:var(--ink3)">Excel（另存为 CSV）/ CSV · 按客户ID或客户名称匹配</span>
+      </div>
+      <h3>导入实施状态</h3>
+      <p>表格只需两列：<b>客户ID、实施状态</b>（客户名称可选）。实施状态只接受「实施中」「已验收」两个值；没列出的客户保持原状态。</p>
+      <div class="modal-kv">
+        <div class="kv"><span>识别列名</span><b>客户ID / 客户名称 / 实施状态（或「状态」）</b></div>
+        <div class="kv"><span>有效取值</span><b>实施中 · 已验收（「验收」「已上线」自动归为已验收）</b></div>
+        <div class="kv"><span>匹配顺序</span><b>先客户ID → 再客户名称 → 都不中计入跳过</b></div>
+      </div>
+      <div class="dropzone" style="margin-top:12px">
+        <b>选择表格文件（CSV）</b>
+        示例：客户ID,实施状态 → CUS-1001,已验收
+        <div class="dz-btn" style="display:flex;justify-content:center;gap:6px;margin-top:10px">
+          <label class="btn sm primary" style="cursor:pointer">选择 CSV 文件<input type="file" accept=".csv,text/csv" style="display:none" onchange="importStatusFile(this)"></label>
+          <button class="btn sm" onclick="downloadStatusTemplate()">下载模板</button>
+        </div>
+      </div>
+      ${importMsg?`<div class="note" style="margin-top:10px;color:#0A7F7C">${importMsg}</div>`:''}
+      <div class="modal-actions">
+        <button class="btn primary" onclick="closeImportModal()">完成</button>
+      </div>
+    </div>
+  </div>`;
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">界面原型 · 02</div>
+      <h1>客户列表</h1>
+      <p class="sub">86 家客户的健康、情绪、需求与竞品信号一屏尽览。</p>
+    </div>
+    <div class="head-actions">
+      <button class="btn" onclick="openImportModal()">⇪ 导入实施状态</button>
+      <button class="btn primary">新建客户</button>
+    </div>
+  </div>
+
+  <div class="card tight" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
+    <span class="badge teal">群名解析</span>
+    <b style="font-size:13px">客户列表来自本机企微群</b>
+    <span style="font-size:12px;color:var(--ink2)">扫描 962 个会话 → 命中 678 个领星群 → 按 ID 合并为 86 家客户（同 ID 多群自动合并）</span>
+    <span class="badge amber">待确认 2</span>
+    <span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm">⟳ 重新扫描群名</button><button class="btn sm soft">查看待确认</button></span>
+  </div>
+
+  <div class="card tight" style="margin-bottom:14px">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <div style="width:250px"><input class="inp" id="custSearch" placeholder="搜索客户名称 / 客户ID / 别名" value="${custFilter.q.replace(/"/g,'&quot;')}" oninput="setCustFilter('q', this.value)"></div>
+      <div class="seg">
+        ${['全部','S','A','B','C'].map(g=>`<button class="${custFilter.grade===g?'on':''}" onclick="setCustFilter('grade','${g}')">${g==='全部'?'全部':g+' 级'}</button>`).join('')}
+      </div>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center;font-size:12px;color:var(--ink3)">
+        <span>按 健康分 升序 · 筛选出 <b class="num" style="color:var(--ink)">${rows.length}</b> 条${custFilterActive()?' · <a href="javascript:void(0)" onclick="resetCustFilter()" style="color:var(--brand);font-weight:600">重置筛选</a>':''}</span>
+      </div>
+    </div>
+    <div class="fbar">
+      <span class="flab">实施状态</span>
+      ${['全部'].concat(CUST_STAGE).map(v=>`<span class="chip fchip ${custFilter.stage===v?'on':''}" onclick="setCustFilter('stage','${v}')">${v}</span>`).join('')}
+      <span class="flab" style="margin-left:12px">使用板块</span>
+      ${['全部'].concat(CUST_MODULES).map(v=>`<span class="chip fchip ${custFilter.module===v?'on':''}" onclick="setCustFilter('module','${v}')">${v}</span>`).join('')}
+    </div>
+    <div class="fbar">
+      <span class="flab">业务情况</span>
+      ${['全部'].concat(CUST_BIZ).map(v=>`<span class="chip fchip ${custFilter.biz===v?'on':''}" onclick="setCustFilter('biz','${v}')">${v}</span>`).join('')}
+      <span class="flab" style="margin-left:12px">健康状态</span>
+      ${['全部'].concat(CUST_STATUS).map(v=>`<span class="chip fchip ${custFilter.status===v?'on':''}" onclick="setCustFilter('status','${v}')">${v}</span>`).join('')}
+    </div>
+  </div>
+
+  <div class="card" style="padding:8px 18px 10px">
+    <div class="tbl-wrap">
+    <table class="tbl">
+      <thead><tr>
+        <th>客户</th><th>等级</th><th>客户业务</th><th>主要 KP</th><th>实施状态</th><th>健康分</th><th>情绪</th><th>需求</th><th>竞品信号</th><th style="white-space:nowrap">顾问</th>
+      </tr></thead>
+      <tbody>
+        ${rows.length===0?`<tr><td colspan="10" style="text-align:center;padding:34px 10px;color:var(--ink3);font-size:12.5px">没有匹配的客户，试试放宽筛选条件 · <a href="javascript:void(0)" onclick="resetCustFilter()" style="color:var(--brand);font-weight:600">重置筛选</a></td></tr>`:''}
+        ${rows.map(c=>`<tr class="link" onclick="location.hash='#/customer'">
+          <td><div class="cust"><div class="c-ava" style="background:${c.color}">${c.ab}</div><div><div class="c-name">${c.name}</div><div class="c-id">${c.id}</div></div></div></td>
+          <td><span class="grade ${c.grade}">${c.grade}</span></td>
+          <td><div style="display:flex;gap:4px;flex-wrap:wrap;max-width:170px">${c.platforms.map(p=>`<span class="chip blue">${p}</span>`).join('')}${c.logistics.map(l=>`<span class="chip teal">${l}</span>`).join('')}</div><div title="使用板块：${(c.modules||[]).join('、')}" style="font-size:10.5px;color:var(--ink3);margin-top:3px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:158px">板块 ${(c.modules||[]).join(' · ')}</div></td>
+          <td style="font-size:12px;color:var(--ink2);max-width:120px">${c.kp}</td>
+          <td>${c.stage==='已验收'?'<span class="badge green" style="font-size:10.5px;padding:1px 7px">已验收</span>':'<span class="badge indigo" style="font-size:10.5px;padding:1px 7px">实施中</span>'}</td>
+          <td><div class="health"><div class="h-track"><div class="h-fill" style="width:${c.health}%;background:${healthColor(c.health)}"></div></div><b class="num">${c.health}</b></div></td>
+          <td>${spark(c.trend, sentiColor(c.senti), 64, 22)}</td>
+          <td>${c.needs>0?`<span class="badge indigo">${c.needs}</span>`:'<span class="muted">0</span>'}</td>
+          <td>${compBadge(c.comp)}</td>
+          <td style="font-size:12px;white-space:nowrap">${c.owner}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 10px 4px;font-size:12px;color:var(--ink3)">
+      <span>${rows.length? '显示 1–'+rows.length+' 条' : '无匹配结果'}${custFilterActive()? ' · 筛选后' : '，共 86 条'}</span>
+      <span style="display:flex;gap:6px;align-items:center">
+        <span class="btn sm">上一页</span><span class="btn sm primary">1</span><span class="btn sm">2</span><span class="btn sm">3</span><span class="btn sm">…</span><span class="btn sm">11</span><span class="btn sm">下一页</span>
+      </span>
+    </div>
+  </div>
+  ${importModal ? importModalHTML : ''}
+  `;
+}
+
+/* ============================================================
+   10. VIEW: 客户 360
+============================================================ */
+function factorBar(name, score, weight, color){
+  return `<div style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0">
+    <span style="width:64px;color:var(--ink2);flex:none">${name}</span>
+    <div style="flex:1;height:7px;border-radius:7px;background:#EEF1F8"><div style="width:${score}%;height:100%;border-radius:7px;background:${color}"></div></div>
+    <b class="num" style="width:22px;text-align:right">${score}</b>
+    <span style="width:32px;text-align:right;color:var(--ink3);font-size:11px">${weight}</span>
+  </div>`;
+}
+function vCustomer(){
+  const c = CUSTOMERS[0];
+  const reqFormModalHTML = `
+  <div class="modal-mask" onclick="if(event.target===this) closeReqForm()">
+    <div class="modal" style="width:540px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <span class="badge violet">飞书需求单</span>
+        <span style="font-size:11.5px;color:var(--ink3)">提交用户反馈 · lingxing.feishu.cn · 已预填 8 个字段</span>
+      </div>
+      <h3>将跳转到飞书表单，并自动填好这些字段</h3>
+      <p>系统把聊天里识别到的需求按需求单格式拼成预填链接（prefill_字段名=值）；打开后核对内容，点「提交」即可。</p>
+      <div class="modal-kv">
+        <div class="kv"><span>企业ID</span><b class="num">100048</b></div>
+        <div class="kv"><span>模块-落地页</span><b>财务-利润报表</b></div>
+        <div class="kv"><span>反馈角色</span><b>财务</b></div>
+        <div class="kv"><span>反馈平台</span><b>亚马逊</b></div>
+        <div class="kv"><span>区域</span><b>北美</b></div>
+        <div class="kv"><span>已支持的竞品</span><b>无</b></div>
+        <div class="kv"><span>提交人</span><b>黄嘉俊</b></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--ink3);line-height:1.7;margin-top:8px">反馈描述：作为财务负责人，在核算单个 SKU 利润的场景下，想要利润报表按 SKU 维度拆分广告费，以便于看清每个 SKU 的真实利润。<br>未预填：快速需求类型（选填）、反馈附件（飞书不支持链接预填，系统已备好证据包）、售前客户编号（已上线客户不填）。<br>预填值已按表单实际选项校准：企业ID、模块-落地页为关联记录（须命中记录名，如 100048、财务-利润报表）；反馈角色、反馈平台、区域为单选（财务 / 亚马逊 / 北美）。<br><b style="color:#B45309">当前为原型演示数据，正式使用时自动替换为客户真实信息。</b></div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeReqForm()">取消</button>
+        <a class="btn primary" href="${reqFormUrl()}" target="_blank" rel="noopener" onclick="closeReqForm()">↗ 打开飞书需求单（已预填）</a>
+      </div>
+    </div>
+  </div>`;
+  const tabs = [
+    ['概览',''],
+    ['实施需求','<span class="cnt">3</span>'],
+    ['产品优化需求','<span class="cnt">1</span>'],
+    ['竞品','<span class="cnt">2</span>'],
+    ['情绪',''],
+    ['会话纪要','']
+  ];
+  const factors = [['情绪健康',35,'25%',C.red],['需求响应',55,'20%',C.amber],['实施推进',80,'15%',C.green],['互动活跃',85,'15%',C.green],['竞品安全',50,'15%',C.amber],['满意度',60,'10%',C.amber]];
+  const td = [
+    ['情绪转负', C.red, '本周负面消息 9 条（上周 2 条），财务负责人李晓红连续 2 天表达不满，主因美国站授权问题。', '证据 3 条 →'],
+    ['竞品对比', C.amber, '12-28 李晓红提到「店小秘可以自动拉广告数据」，L2 对比信号，暂未表达更换意向。', '证据 1 条 →'],
+    ['未决需求', C.brand, '2 个实施需求待处理，其中「美国站店铺授权重配」已逾期 2 天（P0）。', '证据 2 条 →'],
+    ['进展', C.green, 'Walmart 店铺授权已完成，期初库存导入进度 80%。', '证据 1 条 →']
+  ];
+  const cLabels = ['12-01','12-04','12-07','12-10','12-13','12-16','12-19','12-22','12-25','12-27','12-29','12-30'];
+  const chatMsgs = [
+    {t:'10:42', n:'李晓红', role:'财务负责人', av:'李', c:'#3B5BDB', me:false, text:'我们美国站授权好像过期了，今天能帮忙重新弄一下吗？', tag:['blue','需求证据 · 基础配置 P0']},
+    {t:'10:43', n:'黄嘉俊', role:'实施顾问', av:'黄', c:'#4C6FFF', me:true, text:'收到，我马上重配一下美国站店铺授权，今天 12:00 前给到。', tag:null},
+    {t:'10:48', n:'陈建国', role:'老板', av:'陈', c:'#E8871E', me:false, text:'这个授权问题都两天了，影响我们出单了。', tag:['red','情绪 · 负面 · 不满 4']},
+    {t:'11:02', n:'王强', role:'供应链负责人', av:'王', c:'#0E9F8E', me:false, text:'我们的 SKU 有颜色规格，期初库存模板能不能加两列？', tag:['violet','需求证据 · 数据初始化']},
+    {t:'11:05', n:'李晓红', role:'财务负责人', av:'李', c:'#3B5BDB', me:false, text:'我看店小秘可以直接拉亚马逊广告数据，咱们这边可以吗？', tag:['amber','竞品信号 · L2 对比 · 店小秘']},
+    {t:'14:20', n:'黄嘉俊', role:'实施顾问', av:'黄', c:'#4C6FFF', me:true, text:'美国站授权已重配完成，麻烦确认一下后台能不能正常拉单。', tag:null},
+    {t:'12-27 10:16', n:'李晓红', role:'财务负责人', av:'李', c:'#3B5BDB', me:false, text:'广告费只按店铺分摊，看不出单个 SKU 的真实利润，利润报表能按 SKU 拆吗？', tag:['violet','优化需求证据 · 财务']}
+  ];
+  let tabBody = '';
+  if(customerTab === '概览'){
+    tabBody = `
+    <div class="grid g12">
+      <div class="card c8">
+        <div class="card-h"><h3>✦ AI 本周洞察</h3><span class="cap">基于 4 个会话 · 128 条消息 · 更新于 18:30</span></div>
+        ${td.map(t=>`<div class="insight-li"><i class="dot" style="background:${t[1]}"></i><div><b>${t[0]}：</b>${t[2]}<span class="ev">${t[3]}</span></div></div>`).join('')}
+      </div>
+      <div class="card c4">
+        <div class="card-h"><h3>健康分拆解</h3><span class="cap">58 · 风险</span></div>
+        ${factors.map(f=>factorBar(f[0], f[1], f[2], f[3])).join('')}
+        <div class="divider"></div>
+        <div style="font-size:11.5px;color:var(--ink3);line-height:1.7">加权合计 = 0.25×35 + 0.20×55 + 0.15×80 + 0.15×85 + 0.15×50 + 0.10×60 = <b class="num" style="color:var(--ink)">58</b><br>主要失分：情绪健康 35 · 竞品安全 50</div>
+      </div>
+    </div>
+    <div class="grid g12" style="margin-top:16px">
+      <div class="card c4">
+        <div class="card-h"><h3>客户业务画像</h3><span class="cap">自动生成</span></div>
+        <div class="kv"><span>平台</span><b><span class="chip blue">Amazon</span> <span class="chip blue">Walmart</span></b></div>
+        <div class="kv"><span>配送方式</span><b><span class="chip teal">FBA</span> <span class="chip teal">海外仓</span></b></div>
+        <div class="kv"><span>主营品类</span><b>3C 配件</b></div>
+        <div class="kv"><span>主要站点</span><b>北美 · 欧洲</b></div>
+        <div class="kv"><span>已开通模块</span><b style="font-size:11.5px">订单 · 库存 · FBA · 广告 · 财务</b></div>
+        <div class="kv"><span>关联服务群</span><b>2 个 · 21 人</b></div>
+      </div>
+      <div class="card c4">
+        <div class="card-h"><h3>关键决策人 KP</h3><span class="cap">自动识别 3 人</span></div>
+        <div class="person"><div class="p-ava">陈</div><div class="p-info"><div class="p-name">陈建国 <span class="badge gray" style="margin-left:4px">老板</span></div><div class="p-role">"我们老板说下了单要看到全链路"</div></div><div class="p-conf"><b>96%</b>置信度</div></div>
+        <div class="person"><div class="p-ava">李</div><div class="p-info"><div class="p-name">李晓红 <span class="badge gray" style="margin-left:4px">财务负责人</span></div><div class="p-role">"我是财务这边的，对账单要按这个口径"</div></div><div class="p-conf"><b>92%</b>置信度</div></div>
+        <div class="person"><div class="p-ava">王</div><div class="p-info"><div class="p-name">王强 <span class="badge gray" style="margin-left:4px">供应链负责人</span></div><div class="p-role">负责采购与头程，常确认 FBA 发货单</div></div><div class="p-conf"><b>88%</b>置信度</div></div>
+      </div>
+      <div class="card c4">
+        <div class="card-h"><h3>情绪走势 · 近 30 天</h3><span class="cap">最新 44 · <span class="delta down">−12</span></span></div>
+        ${lineChart({series:[{values:c.trend, color:'#E5484D'}], labels:cLabels, h:158, w:360, yMin:20, yMax:100, labelEvery:3, pid:'cust'})}
+        <div class="note" style="margin-top:6px">12-28 起情绪连续下滑，已触发「关键 KP 连续 2 天负面」P0 预警。</div>
+      </div>
+    </div>
+    <div class="grid g12" style="margin-top:16px">
+      <div class="card c7">
+        <div class="card-h"><h3>近期需求</h3><a class="more" href="#/requirements">查看全部 4 条 →</a></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div>
+            <div class="subh">实施 / 培训需求 <span class="badge teal">3</span></div>
+            <div class="kcard">
+              <div class="k-top"><span class="chip red">P0 · 立即</span><span class="chip blue">基础配置</span><span class="badge gray">待确认</span></div>
+              <h4>美国站店铺授权重新配置</h4>
+              <blockquote class="quote">"我们美国站授权好像过期了，今天能帮忙重新弄一下吗？"</blockquote>
+              <div class="k-meta"><span>李晓红（财务负责人）· 12-30 10:42</span><span>置信度 93%</span></div>
+            </div>
+            <div class="kcard">
+              <div class="k-top"><span class="chip blue">P1 · 今天</span><span class="chip violet">数据初始化</span><span class="badge indigo">已确认</span></div>
+              <h4>期初库存模板增加自定义列</h4>
+              <blockquote class="quote">"我们的 SKU 有颜色规格，模板能不能加两列？"</blockquote>
+              <div class="k-meta"><span>王强（供应链负责人）· 12-29 15:10</span><span>置信度 89%</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="subh">产品开发优化需求 <span class="badge violet">1</span></div>
+            <div class="kcard" style="border-color:#E3DDFB;background:#FBFAFF">
+              <div class="k-top"><span class="chip violet">功能缺失</span><span class="chip blue">财务-利润报表</span><span class="badge amber">待提交</span></div>
+              <h4>利润报表按 SKU 维度拆分广告费</h4>
+              <blockquote class="quote">"广告费只按店铺分摊，看不出单个 SKU 的真实利润"</blockquote>
+              <div class="k-meta"><span>李晓红（财务负责人）· 12-27 10:16</span><span>置信度 88%</span></div>
+              <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+                <button class="btn sm primary" onclick="openReqForm()">↗ 一键填单</button>
+                <button class="btn sm" onclick="setCustomerTab('产品优化需求')">看需求单 →</button>
+              </div>
+            </div>
+            <div class="note" style="margin-top:8px;font-size:11.5px">按飞书「提交用户反馈」需求单格式自动填好 8 个字段，一键跳转预填。</div>
+          </div>
+        </div>
+      </div>
+      <div class="card c5">
+        <div class="card-h"><h3>竞品信号</h3><a class="more" href="#/competitor">竞品雷达 →</a></div>
+        <div class="sig" style="border:0;padding:0;margin:0">
+          <div class="sig-h"><span class="badge indigo">L2 对比</span><b class="who">店小秘</b><span style="font-size:11.5px;color:var(--ink3)">12-28 11:05</span></div>
+          <blockquote class="quote">"我看店小秘可以直接拉亚马逊广告数据，咱们这边可以吗？"</blockquote>
+          <div class="ai"><b>AI 建议：</b>发广告模块对比一页纸，邀约 30 分钟演示；关注后续是否再次提及。</div>
+        </div>
+        <div class="divider"></div>
+        <div style="font-size:11.5px;color:var(--ink3);margin-bottom:6px">关联服务群</div>
+        <div class="kv"><span>星耀跨境&amp;领星ERP服务群</span><b>21 人 · 最近 18:27</b></div>
+        <div class="kv"><span>星耀 · 领星老板群</span><b>5 人 · 最近 12-29</b></div>
+      </div>
+    </div>`;
+  } else if(customerTab === '实施需求'){
+    tabBody = `<div class="grid g12">
+      <div class="card c8">
+        <div class="card-h"><h3>客户实施和培训需求 <span class="badge teal" style="margin-left:4px">3 条</span></h3><span class="cap">交付类 · 顾问自行闭环</span></div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip red">P0 · 立即</span><span class="chip blue">基础配置</span><span class="badge gray">待确认</span></div>
+          <h4>美国站店铺授权重新配置</h4>
+          <blockquote class="quote">"我们美国站授权好像过期了，今天能帮忙重新弄一下吗？"</blockquote>
+          <div class="k-meta"><span>李晓红（财务负责人）· 12-30 10:42</span><span>置信度 93% · 证据 1 条</span></div>
+        </div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip blue">P1 · 今天</span><span class="chip violet">数据初始化</span><span class="badge indigo">已确认</span></div>
+          <h4>期初库存模板增加自定义列</h4>
+          <blockquote class="quote">"我们的 SKU 有颜色规格，模板能不能加两列？"</blockquote>
+          <div class="k-meta"><span>王强（供应链负责人）· 12-29 15:10</span><span>置信度 89% · 证据 1 条</span></div>
+        </div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip">P2 · 本周</span><span class="chip amber">培训赋能</span><span class="badge green">已完成</span></div>
+          <h4>广告模块二次培训</h4>
+          <blockquote class="quote">"上次培训没跟上，能不能再讲一遍广告报表？"</blockquote>
+          <div class="k-meta"><span>李晓红（财务负责人）· 12-26 09:30</span><span>置信度 95% · 12-27 已完成</span></div>
+        </div>
+      </div>
+      <div class="card c4">
+        <div class="card-h"><h3>交付状态</h3><span class="cap">近 30 天</span></div>
+        <div class="kv"><span>待确认</span><b>1 条 · P0 授权重配</b></div>
+        <div class="kv"><span>已确认 / 处理中</span><b>1 条 · P1 模板加列</b></div>
+        <div class="kv"><span>已完成</span><b>1 条 · 培训赋能</b></div>
+        <div class="divider"></div>
+        <div class="kv"><span>响应 SLA</span><b>P0 4h · P1 当天 · P2 本周</b></div>
+        <div class="kv"><span>需求来源</span><b>群聊自动抽取 3 · 手动新增 0</b></div>
+        <div class="note" style="margin-top:12px">实施 / 培训需求属交付类，只在内部闭环（确认 → 处理 → 完成），不进产品需求池，也不占用飞书需求单。</div>
+      </div>
+    </div>`;
+  } else if(customerTab === '产品优化需求'){
+    tabBody = `<div class="grid g12">
+      <div class="card c8">
+        <div class="card-h"><h3>客户对产品的开发优化需求 <span class="badge violet" style="margin-left:4px">1 条</span></h3><span class="cap">产品类 · 走飞书需求单</span></div>
+        <div class="fsheet">
+          <div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <span class="chip violet">功能缺失</span><span class="chip blue">财务-利润报表</span><span class="badge amber">待提交需求单</span>
+            </div>
+            <div class="ft">利润报表按 SKU 维度拆分广告费</div>
+            <div class="fsub">对应飞书表单「提交用户反馈」· 11 个字段已按聊天记录自动填好 8 个</div>
+          </div>
+          <div class="frow"><span class="fk">企业ID<i>*</i></span><span class="fv mono">100048</span></div>
+          <div class="frow"><span class="fk">售前客户编号</span><span class="fv muted">—（已上线客户免填）</span></div>
+          <div class="frow"><span class="fk">模块-落地页<i>*</i></span><span class="fv">财务-利润报表</span></div>
+          <div class="frow"><span class="fk">反馈描述<i>*</i></span><span class="fv">作为财务负责人，在核算单个 SKU 利润的场景下，想要利润报表按 SKU 维度拆分广告费，以便于看清每个 SKU 的真实利润。</span></div>
+          <div class="frow"><span class="fk">反馈角色<i>*</i></span><span class="fv">财务</span></div>
+          <div class="frow"><span class="fk">已支持的竞品<i>*</i></span><span class="fv">无</span></div>
+          <div class="frow"><span class="fk">反馈平台<i>*</i></span><span class="fv">亚马逊</span></div>
+          <div class="frow"><span class="fk">区域<i>*</i></span><span class="fv">北美</span></div>
+          <div class="frow"><span class="fk">快速需求类型</span><span class="fv muted">—（选填，留空；可在表单里补选）</span></div>
+          <div class="frow"><span class="fk">反馈附件</span><span class="fv muted">聊天原话证据包 · 飞书表单不支持链接预填附件，需手动上传</span></div>
+          <div class="frow"><span class="fk">提交人<i>*</i></span><span class="fv">黄嘉俊</span></div>
+          <div class="fsheet-foot">
+            <div class="k-meta" style="margin:0"><span>李晓红（财务负责人）· 12-27 10:16 · 证据 2 条</span><span>置信度 88%</span></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+              <button class="btn sm primary" onclick="openReqForm()">↗ 一键填入飞书需求单</button>
+              <button class="btn sm">复制预填内容</button>
+              <button class="btn sm">查看原话</button>
+            </div>
+          </div>
+        </div>
+        <div class="note" style="margin-top:12px">为什么能一键填好：飞书多维表格表单的分享链接支持 URL 预填参数（prefill_字段名=值，多个用 &amp; 连接），系统把识别到的需求按字段拼进链接，打开即填好；核对后点「提交」即可。附件类字段飞书不支持链接预填。</div>
+      </div>
+      <div class="card c4">
+        <div class="card-h"><h3>需求单字段映射</h3><span class="cap">自动填 8 / 11</span></div>
+        <div class="kv"><span>企业ID *</span><b>客户主数据 · 领星企业 ID（关联记录，需命中）</b></div>
+        <div class="kv"><span>模块-落地页 *</span><b>模块-页面记录名，如「财务-利润报表」</b></div>
+        <div class="kv"><span>反馈描述 *</span><b>「作为…在…场景下，想要…以便于…」</b></div>
+        <div class="kv"><span>反馈角色 *</span><b>KP 角色映射到选项：财务负责人 → 财务</b></div>
+        <div class="kv"><span>已支持的竞品 *</span><b>竞品雷达命中，无则「无」</b></div>
+        <div class="kv"><span>反馈平台 *</span><b>客户平台 → 选项：亚马逊 / Walmart…</b></div>
+        <div class="kv"><span>区域 *</span><b>客户站点 → 选项：北美 / 欧洲…</b></div>
+        <div class="kv"><span>提交人 *</span><b>当前顾问 · 黄嘉俊</b></div>
+        <div class="divider"></div>
+        <div style="font-size:11.5px;color:var(--ink3);line-height:1.7">不预填：售前客户编号（已上线客户免填）、快速需求类型（选填）、反馈附件（飞书不支持链接预填，系统备好证据包供手动上传）。<br><b style="color:var(--ink2)">值映射：</b>企业ID / 模块-落地页是关联记录字段，预填值必须与表单记录名逐字一致；反馈角色 / 平台 / 区域是单选，必须用表单选项原文。系统在设置里维护映射词典（角色、平台、站点、模块页面），分析结果自动映射后再拼链接。</div>
+      </div>
+    </div>`;
+  } else if(customerTab === '竞品'){
+    tabBody = `<div class="grid g12"><div class="card c12">
+      <div class="card-h"><h3>竞品信号 · 2 条</h3><span class="cap">近 30 天</span></div>
+      <div class="sig">
+        <div class="sig-h"><span class="badge indigo">L2 对比</span><b class="who">店小秘</b><span class="badge gold">S 级客户</span><span style="font-size:11.5px;color:var(--ink3)">12-28 11:05 · 星耀跨境服务群</span></div>
+        <blockquote class="quote">"我看店小秘可以直接拉亚马逊广告数据，咱们这边可以吗？"</blockquote>
+        <div class="ai"><b>AI 建议：</b>发广告模块对比一页纸，邀约 30 分钟演示；关注后续是否再次提及。</div>
+        <div class="sig-meta"><span>提出人：李晓红（财务负责人）</span><span>置信度 86%</span><span class="badge gray">待跟进</span></div>
+      </div>
+      <div class="sig">
+        <div class="sig-h"><span class="badge gray">L1 提及</span><b class="who">店小秘</b><span style="font-size:11.5px;color:var(--ink3)">11-18 14:22 · 星耀跨境服务群</span></div>
+        <blockquote class="quote">"我们以前用店小秘导过库存，格式差不多。"</blockquote>
+        <div class="sig-meta"><span>提出人：王强（供应链负责人）</span><span>置信度 91%</span><span class="badge gray">已忽略</span></div>
+      </div>
+    </div></div>`;
+  } else if(customerTab === '情绪'){
+    tabBody = `<div class="grid g12">
+      <div class="card c7">
+        <div class="card-h"><h3>情绪指数 · 近 30 天</h3><span class="cap">最新 44 · 较上周 <span class="delta down">−12</span></span></div>
+        ${lineChart({series:[{values:c.trend, color:'#E5484D'}], labels:cLabels, h:210, w:620, yMin:20, yMax:100, labelEvery:2, pid:'senti2'})}
+      </div>
+      <div class="card c5">
+        <div class="card-h"><h3>本周情绪构成</h3><span class="cap">128 条消息</span></div>
+        ${hbar('正面',18,100,'#12B76A')}
+        ${hbar('中性',82,100,'#94A3B8')}
+        ${hbar('负面',28,100,'#E5484D')}
+        <div class="divider"></div>
+        <div style="font-size:12px;color:var(--ink2);line-height:1.8"><b>负面话题：</b>实施进度 42% · 产品缺陷 31% · 响应速度 18% · 价格 9%</div>
+      </div>
+      <div class="card c12">
+        <div class="card-h"><h3>关键原话（带情绪标注）</h3><span class="cap">可点开查看上下文</span></div>
+        <div class="insight-li"><i class="dot" style="background:#E5484D"></i><div><b>12-30 10:42 · 李晓红（财务负责人）</b> <span class="badge red">负面 · 着急 · 3</span><br>"我们美国站授权好像过期了，今天能帮忙重新弄一下吗？"</div></div>
+        <div class="insight-li"><i class="dot" style="background:#E5484D"></i><div><b>12-29 17:20 · 陈建国（老板）</b> <span class="badge red">负面 · 不满 · 4</span><br>"这个授权问题都两天了，影响我们出单了。"</div></div>
+        <div class="insight-li"><i class="dot" style="background:#F59E0B"></i><div><b>12-28 11:05 · 李晓红（财务负责人）</b> <span class="badge amber">中性偏负 · 质疑 · 2</span><br>"我看店小秘可以直接拉亚马逊广告数据，咱们这边可以吗？"</div></div>
+      </div>
+    </div>`;
+  } else {
+    tabBody = `<div class="grid g12">
+      <div class="card c7">
+        <div class="card-h"><h3>今日群聊摘要 · 12-30</h3><span class="cap">星耀跨境&amp;领星ERP服务群 · 46 条消息</span></div>
+        <div class="insight-li"><i class="dot" style="background:#4C6FFF"></i><div><b>议题：</b>美国站授权过期；Walmart 授权与期初库存进度确认。</div></div>
+        <div class="insight-li"><i class="dot" style="background:#12B76A"></i><div><b>结论：</b>Walmart 店铺授权已完成；期初库存导入完成 80%。</div></div>
+        <div class="insight-li"><i class="dot" style="background:#F59E0B"></i><div><b>待办：</b>顾问今天 12:00 前完成美国站授权重配（已生成待办）。</div></div>
+        <div class="insight-li"><i class="dot" style="background:#E5484D"></i><div><b>未决：</b>美国站授权过期是否影响在途订单，客户在等答复。</div></div>
+      </div>
+      <div class="card c5">
+        <div class="card-h"><h3>本周变化</h3><span class="cap">12.24 – 12.30</span></div>
+        <div class="kv"><span>健康分</span><b>66 → 58 <span class="delta down">−8</span></b></div>
+        <div class="kv"><span>新增需求</span><b>2 条</b></div>
+        <div class="kv"><span>竞品信号</span><b>1 条（L2）</b></div>
+        <div class="kv"><span>负面消息</span><b>9 条（上周 2）</b></div>
+        <div class="kv"><span>未决事项</span><b>1 个</b></div>
+        <div class="divider"></div>
+        <button class="btn primary" style="width:100%;justify-content:center">生成客户周报</button>
+      </div>
+    </div>
+    <div class="card c12" style="margin-top:16px">
+      <div class="card-h"><h3>消息记录原话</h3><span class="cap">近 3 天 · 节选 7 条 · 带标注的可一键回看上下文</span></div>
+      <div class="chatlog">
+        ${chatMsgs.map(m=>`<div class="msg ${m.me?'me':''}">
+          <div class="msg-ava" style="background:${m.c}">${m.av}</div>
+          <div class="msg-b">
+            <div class="msg-h"><b>${m.n}</b><span class="badge gray" style="font-size:10px;padding:0 6px;line-height:16px">${m.role}</span><span>${m.t}</span></div>
+            <div class="msg-bubble">${m.text}</div>
+            ${m.tag?`<div class="msg-tags"><span class="chip ${m.tag[0]}">${m.tag[1]}</span></div>`:''}
+          </div>
+        </div>`).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);gap:10px;flex-wrap:wrap">
+        <span style="font-size:11.5px;color:var(--ink3)">仅展示节选 · 完整 46 条可向上滚动加载；消息来自 wecom-local 只读采集，原文不改写</span>
+        <span class="lnk">查看全部 46 条 →</span>
+      </div>
+    </div>`;
+  }
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">界面原型 · 03</div>
+      <h1>客户 360</h1>
+      <p class="sub">一个客户的全部信号，在一页里说清楚。</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+      <div class="c-ava" style="width:52px;height:52px;border-radius:15px;font-size:17px;background:${c.color}">${c.ab}</div>
+      <div style="flex:1;min-width:260px">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <b style="font-size:19px;letter-spacing:-.01em">${c.name}</b>
+          <span class="grade S lg">S</span>
+          <span class="badge ${c.stage==='已验收'?'green':'indigo'}">${c.stage}</span>
+          <span class="badge red">风险 · 58 分</span>
+        </div>
+        <div style="font-size:12px;color:var(--ink3);margin-top:4px">CUS-1001 · 顾问 黄嘉俊 · 合作 14 个月 · 2 个服务群（21 人）· 最近活跃 12-30 18:27</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">
+          <span class="chip blue">Amazon</span><span class="chip blue">Walmart</span><span class="chip teal">FBA</span><span class="chip teal">海外仓</span><span class="chip">3C 配件</span><span class="chip">北美 · 欧洲</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px">
+        ${ring(58, '#F97316', 92, 9)}
+        <div style="font-size:11.5px;color:var(--ink3);line-height:1.7">较上周 <span class="delta down">−8</span><br>主要失分：情绪健康</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    ${tabs.map(t=>`<span class="tab ${customerTab===t[0]?'active':''}" onclick="setCustomerTab('${t[0]}')">${t[0]}${t[1]}</span>`).join('')}
+  </div>
+  ${tabBody}
+  ${reqFormModal ? reqFormModalHTML : ''}
+  `;
+}
+/* ============================================================
+   11. VIEW: 需求中心
+============================================================ */
+function statsRow(items){
+  return `<div class="kpis" style="grid-template-columns:repeat(${items.length},minmax(0,1fr))">${items.map(i=>`
+    <div class="card tight">
+      <div class="k-top"><span>${i[0]}</span></div>
+      <div class="k-num num" style="font-size:26px">${i[1]}${i[2]?`<small>${i[2]}</small>`:''}</div>
+      <div class="k-foot">${i[3]||''}</div>
+    </div>`).join('')}</div>`;
+}
+function vRequirements(){
+  const implKanban = `
+    <div class="kan">
+      <div class="kan-col">
+        <div class="kan-h">待确认 <span class="n">4</span></div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip red">P0 · 立即</span><span class="chip blue">基础配置</span></div>
+          <h4>美国站店铺授权重新配置</h4>
+          <blockquote class="quote">"我们美国站授权好像过期了，今天能帮忙重新弄一下吗？"</blockquote>
+          <div class="k-meta"><span>星耀跨境 · S级 · 李晓红</span><span>12-30 10:42</span></div>
+          <div style="display:flex;gap:6px;margin-top:8px"><span class="btn sm soft">确认</span><span class="btn sm">忽略</span><span style="margin-left:auto;font-size:11px;color:var(--ink3);align-self:center">置信度 93%</span></div>
+        </div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip blue">P1 · 今天</span><span class="chip violet">数据初始化</span></div>
+          <h4>期初库存模板增加自定义列</h4>
+          <blockquote class="quote">"我们的 SKU 有颜色规格，模板能不能加两列？"</blockquote>
+          <div class="k-meta"><span>蓝鲸家居 · A级 · 周海涛</span><span>12-30 09:15</span></div>
+          <div style="display:flex;gap:6px;margin-top:8px"><span class="btn sm soft">确认</span><span class="btn sm">忽略</span><span style="margin-left:auto;font-size:11px;color:var(--ink3);align-self:center">置信度 89%</span></div>
+        </div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip amber">P2 · 本周</span><span class="chip amber">培训赋能</span></div>
+          <h4>广告模块二次培训</h4>
+          <blockquote class="quote">"上次培训没跟上，能不能再讲一遍广告报表？"</blockquote>
+          <div class="k-meta"><span>云栖户外 · A级 · 沈嘉怡</span><span>12-29</span></div>
+          <div style="display:flex;gap:6px;margin-top:8px"><span class="btn sm soft">确认</span><span class="btn sm">忽略</span><span style="margin-left:auto;font-size:11px;color:var(--ink3);align-self:center">置信度 88%</span></div>
+        </div>
+        <div style="font-size:12px;color:var(--ink3);padding:2px 4px 0">还有 1 条待确认 ›</div>
+      </div>
+      <div class="kan-col">
+        <div class="kan-h">已确认 <span class="n">3</span></div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip blue">P1 · 今天</span><span class="chip blue">基础配置</span></div>
+          <h4>Walmart 店铺授权配置</h4>
+          <div class="k-meta"><span>星耀跨境 · S级</span><span>12-29 已确认</span></div>
+        </div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip blue">P1 · 今天</span><span class="chip violet">数据初始化</span></div>
+          <h4>Temu 全托管订单同步</h4>
+          <div class="k-meta"><span>晨光饰品 · B级</span><span>12-29 已确认</span></div>
+        </div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip amber">P2 · 本周</span><span class="chip teal">系统对接</span></div>
+          <h4>三方仓库存对接</h4>
+          <div class="k-meta"><span>海丝供应链 · A级</span><span>12-28 已确认</span></div>
+        </div>
+      </div>
+      <div class="kan-col">
+        <div class="kan-h">处理中 <span class="n">5</span></div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip blue">P1 · 今天</span><span class="chip violet">数据初始化</span></div>
+          <h4>首批 SKU 批量导入（约 1200 个）</h4>
+          <div class="k-meta"><span>前海智联 · B级</span><span>进度 60%</span></div>
+        </div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip amber">P2 · 本周</span><span class="chip teal">流程搭建</span></div>
+          <h4>头程费用分摊规则配置</h4>
+          <div class="k-meta"><span>云栖户外 · A级</span><span>预计 12-31</span></div>
+        </div>
+        <div class="kcard">
+          <div class="k-top"><span class="chip amber">P2 · 本周</span><span class="chip amber">培训赋能</span></div>
+          <h4>FBA 发货单批量打印配置</h4>
+          <div class="k-meta"><span>蓝鲸家居 · A级</span><span>处理中</span></div>
+        </div>
+        <div style="font-size:12px;color:var(--ink3);padding:2px 4px 0">还有 2 条处理中 ›</div>
+      </div>
+      <div class="kan-col">
+        <div class="kan-h">已完成 <span class="n">8</span></div>
+        <div class="kcard">
+          <div class="k-top"><span class="badge green">已完成</span><span class="chip blue">流程搭建</span></div>
+          <h4>美国站 FBA 发货流程配置</h4>
+          <div class="k-meta"><span>极光电子 · S级</span><span>12-28 完成</span></div>
+        </div>
+        <div class="kcard">
+          <div class="k-top"><span class="badge green">已完成</span><span class="chip amber">权限报表</span></div>
+          <h4>广告报表权限开通</h4>
+          <div class="k-meta"><span>蓝鲸家居 · A级</span><span>12-27 完成</span></div>
+        </div>
+        <div class="kcard">
+          <div class="k-top"><span class="badge green">已完成</span><span class="chip blue">基础配置</span></div>
+          <h4>Walmart 店铺授权配置</h4>
+          <div class="k-meta"><span>星耀跨境 · S级</span><span>12-29 完成</span></div>
+        </div>
+        <div style="font-size:12px;color:var(--ink3);padding:2px 4px 0">还有 5 条已完成 ›</div>
+      </div>
+    </div>`;
+
+  const optIssues = [
+    ['FBA 发货单批量导入偶发超时','FBA','Bug 缺陷','red','5 家','5',92,'已提单','indigo','"每次导 300 条以上就会转圈超时，要重试两三次" —— 云栖户外 · 12-28'],
+    ['利润报表希望按 SKU 维度拆分广告费','财务','功能缺失','violet','7 家','7',88,'待评审','gray','"广告费只按店铺分摊，看不出单个 SKU 的真实利润" —— 星耀跨境 · 12-27'],
+    ['希望支持 Temu 全托管结算自动对账','财务','功能缺失','violet','6 家','6',78,'已提单','indigo','"每次都要手工导 Excel 对账，太费时间" —— 晨光饰品 · 12-24'],
+    ['批量修改库存操作步骤太多','库存','体验优化','blue','4 家','4',67,'待评审','gray','"改 200 个 SKU 的库存要点十几次" —— 蓝鲸家居 · 12-23'],
+    ['订单列表筛选项保存失效','订单','Bug 缺陷','red','3 家','3',63,'已排期','amber','"设置好的筛选条件刷新就没了" —— 前海智联 · 12-21'],
+    ['子账号权限页加载慢','设置','性能','amber','2 家','2',41,'待评审','gray','"权限页每次打开要转 10 秒" —— 鹭岛服饰 · 12-19']
+  ];
+  const optView = `
+    <div class="card tight" style="display:flex;gap:28px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+      <div><div style="font-size:11px;color:var(--ink3)">本月收集反馈</div><b class="num" style="font-size:22px;font-weight:800">76 <small style="font-size:12px;color:var(--ink3);font-weight:600">条</small></b></div>
+      <div style="font-size:16px;color:#C3CADA">→</div>
+      <div><div style="font-size:11px;color:var(--ink3)">合并后问题</div><b class="num" style="font-size:22px;font-weight:800">22 <small style="font-size:12px;color:var(--ink3);font-weight:600">个</small></b></div>
+      <div><div style="font-size:11px;color:var(--ink3)">涉及客户</div><b class="num" style="font-size:22px;font-weight:800">26 <small style="font-size:12px;color:var(--ink3);font-weight:600">家</small></b></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">
+        <span class="badge gray">待评审 9</span><span class="badge indigo">已提单 6</span><span class="badge amber">已排期 3</span><span class="badge green">已解决 4</span>
+      </div>
+    </div>
+    <div class="grid g12">
+      <div class="card c8" style="padding:8px 16px 8px">
+        <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>问题簇</th><th style="width:52px">模块</th><th style="width:82px">类型</th><th style="width:56px">客户</th><th style="width:96px">热度</th><th style="width:66px">状态</th></tr></thead>
+          <tbody>
+            ${optIssues.map(o=>`<tr>
+              <td><div style="font-weight:700;font-size:12.8px">${o[0]}</div><div style="font-size:11px;color:var(--ink3);margin-top:2px;max-width:330px">${o[9]}</div></td>
+              <td><span class="chip">${o[1]}</span></td>
+              <td><span class="badge ${o[3]}">${o[2]}</span></td>
+              <td style="font-size:12px">${o[4]}</td>
+              <td><div class="health"><div class="h-track" style="width:42px"><div class="h-fill" style="width:${o[6]}%;background:${o[6]>=80?'#E5484D':o[6]>=60?'#F59E0B':'#4C6FFF'}"></div></div><b class="num">${o[6]}</b></div></td>
+              <td><span class="badge ${o[8]}">${o[7]}</span></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="card c4">
+        <div class="card-h"><h3>产品反馈周报</h3><span class="cap">12.22 – 12.28</span></div>
+        <div style="font-size:12.5px;line-height:1.85;color:var(--ink2)">
+          <b style="color:var(--ink)">本周新增</b> 反馈 18 条，合并后 9 个问题；<br>
+          <b style="color:var(--ink)">热度 Top 3</b>：FBA 批量导入超时（92）· 利润报表 SKU 广告费拆分（88）· Temu 全托管对账（78）<br>
+          <b style="color:var(--ink)">已解决可回访</b>：2 家客户（广告报表导出乱码）
+        </div>
+        <div class="divider"></div>
+        <div class="note">周报由系统每周一 09:00 自动生成，可直接复制进产品评审文档。</div>
+        <div style="display:flex;gap:8px;margin-top:12px"><span class="btn sm primary">复制周报</span><span class="btn sm">发送给产品</span></div>
+      </div>
+    </div>`;
+
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">界面原型 · 04</div>
+      <h1>需求中心</h1>
+      <p class="sub">把群里每一句「能不能…」变成可追踪的需求：实施需求管交付，优化需求进产品。</p>
+    </div>
+    <div class="head-actions">
+      <div class="seg">
+        <button class="${reqMode==='impl'?'on':''}" onclick="setReqMode('impl')">实施需求 36</button>
+        <button class="${reqMode==='opt'?'on':''}" onclick="setReqMode('opt')">系统优化需求 22</button>
+      </div>
+    </div>
+  </div>
+  ${reqMode==='impl'
+    ? statsRow([['待确认',4,'','需今天确认'],['已确认',3,'','等待排期'],['处理中',5,'','本周处理'],['本周已完成',8,'','SLA 达标率 86%']]) + implKanban
+    : optView}
+  `;
+}
+
+/* ============================================================
+   12. VIEW: 竞品雷达
+============================================================ */
+function vCompetitor(){
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">界面原型 · 05</div>
+      <h1>竞品雷达</h1>
+      <p class="sub">客户在拿我们和谁比？在哪个环节被比较？—— 提前半步，就有机会。</p>
+    </div>
+    <div class="head-actions"><button class="btn">竞品词库</button><button class="btn primary">导出周报</button></div>
+  </div>
+
+  ${statsRow([['本周竞品信号',6,'','近 30 天 22 次'],['L3+ 高风险',2,'','需 24h 内跟进'],['涉及竞品',4,'','店小秘最多'],['待跟进',3,'','1 条已处理中']])}
+
+  <div class="grid g12">
+    <div class="card c5">
+      <div class="card-h"><h3>竞品提及排行 · 近 30 天</h3><span class="cap">22 次</span></div>
+      ${hbar('店小秘',9,9,'#F59E0B')}
+      ${hbar('马帮',6,9,'#E5484D')}
+      ${hbar('易仓',3,9,'#94A3B8')}
+      ${hbar('通途',2,9,'#94A3B8')}
+      ${hbar('积加',2,9,'#94A3B8')}
+      <div class="divider"></div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:8px">信号级别</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px"><span class="badge red">L4 流失</span><span style="color:var(--ink2)">明确考虑更换 / 停用 → P0 预警</span></div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px"><span class="badge amber">L3 评估</span><span style="color:var(--ink2)">询价、试用、看演示 → 24h 跟进</span></div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px"><span class="badge indigo">L2 对比</span><span style="color:var(--ink2)">拿竞品功能对比 → 关注、备话术</span></div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px"><span class="badge gray">L1 提及</span><span style="color:var(--ink2)">顺口提到 → 记录，不打扰</span></div>
+      </div>
+      <div class="divider"></div>
+      <div class="note">误报控制：人工确认 / 忽略；行业词黑名单；客户名撞词消歧；用上下文窗口判定。</div>
+    </div>
+    <div class="card c7">
+      <div class="card-h"><h3>竞品信号流</h3><span class="cap">按时间倒序</span></div>
+      <div class="sig">
+        <div class="sig-h"><span class="badge red">L4 流失预警</span><b class="who">马帮</b><span style="font-size:12px;color:var(--ink2)">· 泉州海丝供应链（A级）</span><span style="margin-left:auto;font-size:11.5px;color:var(--ink3)">12-29 16:20</span></div>
+        <blockquote class="quote">"我们老板说马帮那边报价便宜三成，明年可能在考虑换系统……"</blockquote>
+        <div class="ai"><b>AI 应对建议：</b>48 小时内主管 + 顾问联合回访；准备 TCO 对比与迁移成本说明；同步销售。</div>
+        <div class="sig-meta"><span>置信度 91%</span><span class="badge red">待跟进</span><span style="margin-left:auto;display:flex;gap:6px"><span class="btn sm primary">确认跟进</span><span class="btn sm">忽略</span></span></div>
+      </div>
+      <div class="sig">
+        <div class="sig-h"><span class="badge indigo">L2 对比</span><b class="who">店小秘</b><span style="font-size:12px;color:var(--ink2)">· 深圳市星耀跨境（S级）</span><span style="margin-left:auto;font-size:11.5px;color:var(--ink3)">12-28 11:05</span></div>
+        <blockquote class="quote">"我看店小秘可以直接拉亚马逊广告数据，咱们这边可以吗？"</blockquote>
+        <div class="ai"><b>AI 应对建议：</b>发广告模块对比一页纸；邀约 30 分钟演示；观察后续是否再次提及。</div>
+        <div class="sig-meta"><span>置信度 86%</span><span class="badge amber">待跟进</span></div>
+      </div>
+      <div class="sig">
+        <div class="sig-h"><span class="badge indigo">L2 对比</span><b class="who">通途</b><span style="font-size:12px;color:var(--ink2)">· 杭州云栖户外（A级）</span><span style="margin-left:auto;font-size:11.5px;color:var(--ink3)">12-23 09:41</span></div>
+        <blockquote class="quote">"通途那边说能对接我们现在的三方仓，你们这边多久能弄好？"</blockquote>
+        <div class="ai"><b>AI 应对建议：</b>确认三方仓对接排期并当天回复，避免留下「做不到」的印象。</div>
+        <div class="sig-meta"><span>置信度 84%</span><span class="badge teal">处理中</span></div>
+      </div>
+      <div class="sig" style="margin-bottom:0">
+        <div class="sig-h"><span class="badge gray">L1 提及</span><b class="who">易仓</b><span style="font-size:12px;color:var(--ink2)">· 广州蓝鲸家居（A级）</span><span style="margin-left:auto;font-size:11.5px;color:var(--ink3)">12-22 15:12</span></div>
+        <blockquote class="quote">"之前用易仓导过库存，格式不太一样。"</blockquote>
+        <div class="sig-meta"><span>置信度 91%</span><span class="badge gray">已忽略 · 无需动作</span></div>
+      </div>
+    </div>
+  </div>
+  `;
+}
+
+/* ============================================================
+   13. VIEW: 情绪与预警
+============================================================ */
+function vSentiment(){
+  const heatVals = [12,18,22,15,20,28,35,22,18,30,42,38,35,50,30,25,22,18,20,26,32,38,44,40,48,52,58,45];
+  const heatColor = v => v<20 ? '#DDF2E5' : v<30 ? '#BCE6CE' : v<40 ? '#FCE7B2' : v<50 ? '#FACB7C' : '#F29C9C';
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">界面原型 · 06</div>
+      <h1>情绪与预警</h1>
+      <p class="sub">从一句话的语气变化，到一次可以提前介入的预警。</p>
+    </div>
+    <div class="head-actions"><button class="btn">预警规则</button><button class="btn primary">全部已读</button></div>
+  </div>
+
+  ${statsRow([['情绪指数',72,'','较上周 <span class="delta up">+4</span>'],['今日负面消息',12,'','较昨日 +3'],['负面会话',4,'','近 7 天平均 3.1'],['触发预警',4,'','<span class="badge red">P0 2 条</span>']])}
+
+  <div class="grid g12">
+    <div class="card c8">
+      <div class="card-h"><h3>客户情绪指数 · 近 30 天</h3><span class="cap">指数 0–100 · 基线 50</span></div>
+      ${lineChart({series:[{values:SENTI_30, color:'#4C6FFF'}], labels:D30, h:214, yMin:20, yMax:100, labelEvery:5, pid:'senti3', mark:{index:25, value:58, text:'12-26 低点 58', color:'#E5484D', anchor:'middle'}})}
+    </div>
+    <div class="card c4">
+      <div class="card-h"><h3>负面占比热力</h3><span class="cap">近 4 周 · 按天</span></div>
+      <div class="heat">
+        ${heatVals.map(v=>`<i style="background:${heatColor(v)}" title="负面占比 ${v}%"></i>`).join('')}
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:12px;font-size:11px;color:var(--ink3)">
+        <span>低</span><i style="width:24px;height:10px;border-radius:3px;background:#DDF2E5;display:inline-block"></i>
+        <i style="width:24px;height:10px;border-radius:3px;background:#BCE6CE;display:inline-block"></i>
+        <i style="width:24px;height:10px;border-radius:3px;background:#FCE7B2;display:inline-block"></i>
+        <i style="width:24px;height:10px;border-radius:3px;background:#FACB7C;display:inline-block"></i>
+        <i style="width:24px;height:10px;border-radius:3px;background:#F29C9C;display:inline-block"></i>
+        <span>高</span>
+      </div>
+      <div class="divider"></div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:6px">负面话题分布</div>
+      ${hbar('实施进度',42,100,'#E5484D')}
+      ${hbar('产品缺陷',31,100,'#F59E0B')}
+      ${hbar('响应速度',18,100,'#4C6FFF')}
+      ${hbar('价格',9,100,'#94A3B8')}
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-h"><h3>预警中心</h3><span class="cap">4 条 · 按级别排序 · 点击进入客户 360</span></div>
+    <div class="alert-item">
+      <span class="sev P0">P0</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:700;cursor:pointer" onclick="location.hash='#/customer'">泉州海丝供应链（A级）· 出现「退费 / 换系统」流失词，关键人连续 2 天负面</div>
+        <blockquote class="quote" style="margin-top:6px">"如果你们这个月还解决不了，我们就要考虑退费了。" —— 吴国平（老板）· 12-29 16:20</blockquote>
+        <div style="font-size:11.5px;color:var(--ink3);margin-top:6px">触发规则：流失词 + 关键 KP 负面 · 12-29 16:20 · <span style="color:#C4320A;font-weight:600">未处理</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;flex:none"><span class="btn sm primary">去处理</span><span class="btn sm">忽略</span></div>
+    </div>
+    <div class="alert-item">
+      <span class="sev P0">P0</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:700;cursor:pointer" onclick="location.hash='#/customer'">深圳市星耀跨境（S级）· 关键 KP（财务负责人）连续 2 天负面情绪</div>
+        <blockquote class="quote" style="margin-top:6px">"这个授权问题都两天了，影响我们出单了。" —— 陈建国（老板）· 12-29 17:20</blockquote>
+        <div style="font-size:11.5px;color:var(--ink3);margin-top:6px">触发规则：关键 KP 连续负面 · 12-30 10:42 · <span style="color:#C4320A;font-weight:600">未处理</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;flex:none"><span class="btn sm primary">去处理</span><span class="btn sm">忽略</span></div>
+    </div>
+    <div class="alert-item">
+      <span class="sev P1">P1</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:700">杭州云栖户外（A级）· 连续 2 天负面占比 &gt; 40%</div>
+        <blockquote class="quote" style="margin-top:6px">"上周说今天给结果，现在还没回音，到底什么时候能好？" —— 沈嘉怡（供应链负责人）· 12-29 10:12</blockquote>
+        <div style="font-size:11.5px;color:var(--ink3);margin-top:6px">触发规则：负面占比 43% · 12-29 · <span style="color:#B54708;font-weight:600">处理中</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;flex:none"><span class="btn sm">查看</span></div>
+    </div>
+    <div class="alert-item">
+      <span class="sev P2">P2</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:700">厦门鹭岛服饰（C级）· 群聊 7 天无互动（沉默预警）</div>
+        <div style="font-size:12px;color:var(--ink2);margin-top:6px">最后一条客户消息：12-23 10:40 · 近期负面 1 条 · 建议顾问主动问候</div>
+        <div style="font-size:11.5px;color:var(--ink3);margin-top:6px">触发规则：沉默 7 天 · 12-30 · <span class="muted">待处理</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;flex:none"><span class="btn sm">查看</span></div>
+    </div>
+  </div>
+  `;
+}
+
+/* ============================================================
+   14. VIEW: 数据接入
+============================================================ */
+function vSetup(){
+  const queue = [
+    ['星耀跨境&领星ERP服务群','深圳市星耀跨境科技有限公司','星耀跨境','0.98'],
+    ['蓝鲸家居-领星ERP项目群','广州蓝鲸家居用品有限公司','蓝鲸家居','0.95'],
+    ['云栖户外-领星实施群','杭州云栖户外用品有限公司','云栖户外','0.93'],
+    ['领星ERP 实施对接群（华东）','未识别','—','—']
+  ];
+  const models = [
+    ['主分析','indigo','豆包 · 火山方舟','doubao-seed-1.6','https://ark.cn-beijing.volces.com/api/v3','sk-••••••••3f9a','6 路 · 60 RPM','<span class="badge green">● 已连通 · 820ms</span>','测试'],
+    ['Embedding','teal','豆包 · 火山方舟','doubao-embedding-large','https://ark.cn-beijing.volces.com/api/v3','sk-••••••••3f9a','4 路 · 30 RPM','<span class="badge green">● 已连通 · 240ms</span>','测试'],
+    ['备用','amber','DeepSeek','deepseek-chat','https://api.deepseek.com/v1','sk-••••••••c41d','4 路 · 30 RPM','<span class="badge green">● 已连通 · 1.2s</span>','测试'],
+    ['未启用','gray','OpenAI · ChatGPT','gpt-4o-mini','https://api.openai.com/v1','— 未配置','—','<span class="badge gray">○ 未配置</span>','配置'],
+    ['未启用','gray','通义千问','qwen-plus','https://dashscope.aliyuncs.com/compatible-mode/v1','— 未配置','—','<span class="badge gray">○ 未配置</span>','配置']
+  ];
+  const staleModalHTML = `
+  <div class="modal-mask" onclick="if(event.target===this) closeStaleModal()">
+    <div class="modal">
+      <div class="modal-ico"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+      <h3>聊天记录已超过 24 小时未更新</h3>
+      <p>上次同步是 <b>12-29 09:12</b>，距今 <b>31 小时 18 分</b>。需求、情绪走势和预警仍基于旧数据，可能漏掉客户最新的诉求与风险。</p>
+      <div class="modal-kv">
+        <div class="kv"><span>上次同步</span><b>12-29 09:12（昨天）</b></div>
+        <div class="kv"><span>待拉取</span><b>86 个客户会话 · 约 2 天新增消息</b></div>
+        <div class="kv"><span>预计耗时</span><b>约 40 秒（并发 8 路）</b></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeStaleModal()">稍后再说</button>
+        <button class="btn primary" onclick="syncToday()">⟳ 立即同步今日聊天记录</button>
+      </div>
+    </div>
+  </div>`;
+  return `
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">界面原型 · 07</div>
+      <h1>数据接入与设置</h1>
+      <p class="sub">接上 wecom-local，从群名自动识别客户并合并同一 ID 的多个群，配置自己的模型 API 与并发策略。</p>
+    </div>
+    <div class="head-actions"><button class="btn">同步日志</button><button class="btn">同步全部会话</button><button class="btn primary" onclick="syncToday()">${syncing ? '⟳ 同步中…' : (syncedJustNow ? '✓ 已同步 · +128 条' : '⟳ 同步今日聊天记录')}</button></div>
+  </div>
+
+  <div class="grid g12">
+    <div class="card c7">
+      <div class="card-h"><h3>数据源 · wecom-local</h3><span class="badge green">● 运行正常</span></div>
+      <div class="kv"><span>采集方式</span><b>本机企微桌面端 · 只读（LLDB 本地读取，不发消息）</b></div>
+      <div class="kv"><span>采集账号</span><b>黄嘉俊 · v0.1.1</b></div>
+      <div class="kv"><span>上次同步</span><b>${syncing ? '<span style="color:var(--brand)">同步中 · 并发 8 路拉取今日消息…</span>' : (syncedJustNow ? '<span style="color:#0E9F6E">刚刚 · 新增 128 条 · 已入分析队列</span>' : '今天 18:27 · 6 分钟前')}</b></div>
+      <div class="kv"><span>同步计划</span><b>每 30 分钟增量 · 每日 02:00 全量校对 · 同步后自动入分析队列</b></div>
+      <div class="kv"><span>拉取方式</span><b>会话并发 8 路 · 每页 200 条 · 增量断点续拉</b></div>
+      <div class="kv"><span>分析引擎</span><b>豆包 doubao-seed-1.6 · 并发 6 路 · 备用 DeepSeek</b></div>
+      <div class="divider"></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+        <div><div style="font-size:11px;color:var(--ink3)">会话总数</div><b class="num" style="font-size:22px;font-weight:800">962</b></div>
+        <div><div style="font-size:11px;color:var(--ink3)">已绑定客户群</div><b class="num" style="font-size:22px;font-weight:800">71</b></div>
+        <div><div style="font-size:11px;color:var(--ink3)">待绑定</div><b class="num" style="font-size:22px;font-weight:800;color:var(--amber)">12</b></div>
+        <div><div style="font-size:11px;color:var(--ink3)">今日新增消息</div><b class="num" style="font-size:22px;font-weight:800">128</b></div>
+      </div>
+      <div class="divider"></div>
+      <div style="font-size:11.5px;font-weight:700;color:var(--ink3);letter-spacing:.04em">最近同步记录</div>
+      <div class="sync-log">
+        <div><b>18:27</b><span>增量同步</span><span class="ok">成功 · +128 条</span></div>
+        <div><b>18:00</b><span>增量同步</span><span class="ok">成功 · +96 条</span></div>
+        <div><b>17:30</b><span>增量同步</span><span class="ok">成功 · +103 条</span></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:10px;flex-wrap:wrap">
+        <span style="font-size:11.5px;color:var(--ink3)">${syncing ? '<span style="color:var(--brand);font-weight:600">⟳ 正在同步今日消息（并发 8 路）…</span>' : (syncedJustNow ? '<span style="color:#0E9F6E;font-weight:600">✓ 同步完成 · 新增 128 条 · 已入分析队列</span>' : '数据新鲜 · 最近更新 6 分钟前')}</span>
+        <button class="btn sm soft" onclick="syncToday()">⟳ 同步今日聊天记录</button>
+      </div>
+    </div>
+    <div class="card c5">
+      <div class="card-h"><h3>客户识别 · 来自企微群</h3><span class="cap">自动识别 86 个客户</span></div>
+      <div class="dropzone">
+        <b>扫描 962 个会话，按群名认出 86 家客户</b>
+        群名格式「ID + 公司名 + 领星服务群」；同 ID 多群自动合并
+        <div class="dz-btn"><span class="btn sm primary">⟳ 重新扫描群名</span></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:12px;color:var(--ink2)">
+        <span>命中 678 个领星群 → 合并为 86 家 · 2 组待确认</span><a class="more" href="#/fields">解析规则 →</a>
+      </div>
+      <div class="divider"></div>
+      <div class="kv"><span>最近扫描</span><b>12-30 18:20 · 962 个会话</b></div>
+      <div class="kv"><span>多群合并</span><b>3 个群 → 1 个客户（如 星耀跨境 901113）</b></div>
+      <div class="kv"><span>待确认合并</span><b>2 组（无 ID 群 1 · 同名不同 ID 1）</b></div>
+      <div class="kv"><span>也可手动导入</span><b>Excel 覆盖客户等级 / 名称</b></div>
+      <div class="kv"><span>实施状态</span><b>实施中 / 已验收 · 客户列表「⇪ 导入实施状态」表格批量改</b></div>
+    </div>
+  </div>
+
+  <div class="grid g12" style="margin-top:16px">
+    <div class="card c7" style="padding:8px 18px 10px">
+      <div class="card-h" style="padding:10px 4px 0"><h3>群绑定队列</h3><span class="cap">12 个待确认</span></div>
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>群名称</th><th>匹配客户</th><th>置信度</th><th class="r">操作</th></tr></thead>
+        <tbody>
+          ${queue.map(q=>`<tr>
+            <td style="font-size:12.5px">${q[0]}</td>
+            <td style="font-size:12.5px">${q[1]==='未识别'?'<span class="badge gray">未识别</span>':`<b>${q[1]}</b>`}</td>
+            <td style="font-size:12px" class="num">${q[3]==='—'?'—':q[3]}</td>
+            <td class="r">${q[3]==='—'?'<span class="btn sm">手动绑定</span>':'<span class="btn sm soft">确认</span>'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>
+    <div class="card c5">
+      <div class="card-h"><h3>识别词库</h3><span class="more">管理</span></div>
+      <div class="kv"><span>竞品词库</span><b>12 个</b></div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 10px">
+        <span class="chip amber">店小秘</span><span class="chip amber">马帮</span><span class="chip amber">通途</span><span class="chip amber">易仓</span><span class="chip amber">赛盒</span><span class="chip amber">积加</span><span class="chip amber">优麦云</span><span class="chip amber">+5</span>
+      </div>
+      <div class="kv"><span>情绪词典</span><b>86 词</b></div>
+      <div class="kv"><span>需求分类</span><b>6 类</b></div>
+      <div class="kv"><span>产品模块</span><b>10 个</b></div>
+      <div class="kv"><span>KP 角色词典</span><b>6 类</b></div>
+      <div class="kv"><span>提示词模板</span><b>3 个 · 当前 Prompt v3</b></div>
+    </div>
+  </div>
+
+  <div class="grid g12" style="margin-top:16px">
+    <div class="card c7">
+      <div class="card-h"><h3>同步调度 · 并发拉取</h3>${syncing ? '<span class="badge indigo">● 同步中 · 8 路并发</span>' : '<span class="badge green">● 空闲 · 上次 42 秒</span>'}</div>
+      <div class="set-row">
+        <div class="sl"><b style="color:var(--ink)">会话并发拉取数</b><small>多个会话并行调用 history（每路一个 worker）；同一会话内按时间倒序分页串行，避免顺序错乱</small></div>
+        <div class="set-ctl" style="width:200px"><input class="rng" type="range" min="1" max="16" value="8"><b class="num" style="font-size:13px;width:14px;text-align:right">8</b></div>
+      </div>
+      <div class="set-row">
+        <div class="sl"><b style="color:var(--ink)">分页条数与节流</b><small>每页 200 条，每次请求间隔 120ms 给 LLDB 降压；失败自动重试 2 次</small></div>
+        <div class="set-ctl"><b class="num" style="font-size:13px">200</b><span style="font-size:11.5px;color:var(--ink3)">条/页 · 120ms</span></div>
+      </div>
+      <div class="set-row">
+        <div class="sl"><b style="color:var(--ink)">增量断点续拉</b><small>以 last_message_id / modify_time 为断点，只拉新增；中断后从断点继续</small></div>
+        <div class="set-ctl"><span class="switch"></span></div>
+      </div>
+      <div class="divider" style="margin:12px 0"></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+        <div><div style="font-size:11px;color:var(--ink3)">本次拉取会话</div><b class="num" style="font-size:19px;font-weight:800">86</b></div>
+        <div><div style="font-size:11px;color:var(--ink3)">今日新增消息</div><b class="num" style="font-size:19px;font-weight:800">128</b></div>
+        <div><div style="font-size:11px;color:var(--ink3)">并发 8 路耗时</div><b class="num" style="font-size:19px;font-weight:800;color:var(--brand)">42<small style="font-size:11px;color:var(--ink3);font-weight:600"> 秒</small></b></div>
+        <div><div style="font-size:11px;color:var(--ink3)">逐个串行约</div><b class="num" style="font-size:19px;font-weight:800">3.5<small style="font-size:11px;color:var(--ink3);font-weight:600"> 分钟</small></b></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--ink3);margin-top:8px;line-height:1.6">wecom-local 单进程串行调用 history 会随会话数线性变慢 → 改为「会话级并发 + 会话内串行」；只拉已绑定客户的 86 个会话，其它 876 个群默认跳过。</div>
+    </div>
+    <div class="card c5">
+      <div class="card-h"><h3>同步策略与提醒</h3><span class="cap">让分析始终基于最新聊天记录</span></div>
+      <div class="set-row">
+        <div class="sl"><b style="color:var(--ink)">自动同步</b><small>每 30 分钟增量 · 每日 02:00 全量校对</small></div>
+        <div class="set-ctl"><span class="switch"></span></div>
+      </div>
+      <div class="set-row">
+        <div class="sl"><b style="color:var(--ink)">过期阈值</b><small>最近一条聊天记录距今超过该时长 → 弹窗提醒</small></div>
+        <div class="set-ctl"><b class="num" style="font-size:13px">24</b><span style="font-size:11.5px;color:var(--ink3)">小时</span></div>
+      </div>
+      <div class="set-row">
+        <div class="sl"><b style="color:var(--ink)">过期弹窗提醒</b><small>超阈值时进入即弹窗；页面顶部常驻黄条，分析卡片标注「数据可能过期」</small></div>
+        <div class="set-ctl"><span class="switch"></span></div>
+      </div>
+      <div class="set-row">
+        <div class="sl"><b style="color:var(--ink)">同步后自动分析</b><small>同步完成即入分析队列（客户级并发 6 路）</small></div>
+        <div class="set-ctl"><span class="switch"></span></div>
+      </div>
+      <div class="divider" style="margin:12px 0 10px"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <span style="font-size:11.5px;color:var(--ink3)">当前状态：<span class="badge green">● 数据新鲜 · 6 分钟前</span></span>
+        <span class="lnk" onclick="openStaleModal()">预览过期弹窗 →</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid g12" style="margin-top:16px">
+    <div class="card c12">
+      <div class="card-h">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3>模型 API 接入</h3><span class="badge indigo">自带 API Key</span><span class="badge gray">OpenAI 兼容协议</span></div>
+        <div style="display:flex;align-items:center;gap:12px"><span class="cap">密钥 AES 加密存本机 · 界面仅显示前后 4 位</span><span class="btn sm primary">＋ 添加模型</span></div>
+      </div>
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="width:82px">用途</th><th style="width:210px">服务商 / 模型</th><th>API Base URL</th><th style="width:150px">API Key</th><th style="width:108px">并发 / 限速</th><th style="width:136px">状态</th><th class="r">操作</th></tr></thead>
+        <tbody>
+          ${models.map(m=>`<tr>
+            <td><span class="badge ${m[1]}">${m[0]}</span></td>
+            <td><b style="font-size:12.5px">${m[2]}</b><div style="font-size:11.5px;color:var(--ink3);font-family:'SF Mono',Menlo,monospace;margin-top:1px">${m[3]}</div></td>
+            <td style="font-size:11.5px;color:var(--ink2);font-family:'SF Mono',Menlo,monospace">${m[4]}</td>
+            <td style="font-size:11.5px;font-family:'SF Mono',Menlo,monospace;color:${m[5].indexOf('未配置')>=0?'var(--ink3)':'var(--ink)'}">${m[5]}</td>
+            <td style="font-size:12px;color:var(--ink2)">${m[6]}</td>
+            <td>${m[7]}</td>
+            <td class="r" style="white-space:nowrap">${m[8]==='配置'?'<span class="lnk">配置</span>':'<span class="lnk">测试</span><span class="lnk" style="color:var(--ink3);margin-left:12px">编辑</span>'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+      <div class="divider"></div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
+        <div style="flex:1;min-width:300px">
+          <div style="font-size:11px;font-weight:700;color:var(--ink3);letter-spacing:.04em;margin-bottom:6px">支持的服务商 · 填入自己的 Key 即可</div>
+          <div class="prov">
+            <span class="chip blue">豆包 · 火山方舟</span><span class="chip">DeepSeek</span><span class="chip">OpenAI · ChatGPT</span><span class="chip">Azure OpenAI</span><span class="chip">通义千问</span><span class="chip">智谱 GLM</span><span class="chip">Kimi</span><span class="chip">Anthropic Claude</span><span class="chip">Ollama 本地模型</span><span class="chip">＋ 自定义 Base URL</span>
+          </div>
+        </div>
+        <div class="note" style="flex:1.2;min-width:320px">
+          <b>主备与路由：</b>主分析模型超时 60s、429 限流或连续失败 2 次 → 自动切到「备用」模型；Embedding 只用于聚类去重；每个模型可单独设并发上限与 RPM；Key 加密后只存本机，前端不回传明文。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid g12" style="margin-top:16px">
+    <div class="card c7">
+      <div class="card-h"><h3>分析调度 · 并发池</h3><span class="badge green">● 4 个 worker 运行中</span></div>
+      <div class="set-row">
+        <div class="sl"><b style="color:var(--ink)">客户级并发数</b><small>客户之间并行分析；同一客户内按窗口串行，保证上下文连贯</small></div>
+        <div class="set-ctl" style="width:200px"><input class="rng" type="range" min="1" max="16" value="6"><b class="num" style="font-size:13px;width:14px;text-align:right">6</b></div>
+      </div>
+      <div class="set-row">
+        <div class="sl"><b style="color:var(--ink)">失败重试与超时</b><small>429 / 5xx 指数退避 1s → 2s → 4s，最多 3 次；超时 60s 或连续失败 2 次自动切备用模型</small></div>
+        <div class="set-ctl"><span class="switch"></span></div>
+      </div>
+      <div class="set-row">
+        <div class="sl"><b style="color:var(--ink)">月度预算上限</b><small>超出预算暂停批量任务，只保留增量分析</small></div>
+        <div class="set-ctl"><b class="num" style="font-size:13px">¥300</b><span style="font-size:11.5px;color:var(--ink3)">已用 ¥42</span></div>
+      </div>
+      <div class="divider" style="margin:12px 0"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--ink3);letter-spacing:.04em">并发池 · 6 路</div>
+        <div style="display:flex;gap:6px"><span class="btn sm">暂停</span><span class="btn sm soft">只重跑失败单元</span></div>
+      </div>
+      <div class="pool" style="display:grid;grid-template-columns:1fr 1fr;gap:10px 24px">
+        <div class="lane done"><span class="wid">W1</span><div class="lane-body"><div class="lane-top"><span>星耀跨境 · S级</span><span>4/4 窗口</span></div><div class="bar"><i style="width:100%"></i></div></div><span class="pct">完成</span></div>
+        <div class="lane"><span class="wid">W2</span><div class="lane-body"><div class="lane-top"><span>蓝鲸家居 · A级</span><span>3/5 窗口</span></div><div class="bar"><i style="width:60%"></i></div></div><span class="pct">60%</span></div>
+        <div class="lane"><span class="wid">W3</span><div class="lane-body"><div class="lane-top"><span>云栖户外 · A级</span><span>4/6 窗口</span></div><div class="bar"><i style="width:67%"></i></div></div><span class="pct">67%</span></div>
+        <div class="lane"><span class="wid">W4</span><div class="lane-body"><div class="lane-top"><span>泉州海丝 · A级</span><span>1/4 窗口</span></div><div class="bar"><i style="width:25%"></i></div></div><span class="pct">25%</span></div>
+        <div class="lane"><span class="wid">W5</span><div class="lane-body"><div class="lane-top"><span>义乌晨光 · B级</span><span>2/3 窗口</span></div><div class="bar"><i style="width:67%"></i></div></div><span class="pct">67%</span></div>
+        <div class="lane"><span class="wid">W6</span><div class="lane-body"><div class="lane-top"><span style="color:var(--ink3);font-weight:500">空闲 · 取队列中</span><span>待分析 12 客户</span></div><div class="bar"><i style="width:0%"></i></div></div><span class="pct">—</span></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--ink3);margin-top:10px">今日已完成 68 客户 · 失败 0 · 重启后从 analysis_job 断点续跑，不重复消耗 token</div>
+    </div>
+    <div class="card c5">
+      <div class="card-h"><h3>最近批量分析 · 今天 18:30</h3><span class="cap">全量 86 客户</span></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+        <div><div style="font-size:11px;color:var(--ink3)">本次耗时</div><b class="num" style="font-size:20px;font-weight:800">11:42</b></div>
+        <div><div style="font-size:11px;color:var(--ink3)">模型调用</div><b class="num" style="font-size:20px;font-weight:800">218<small style="font-size:11.5px;color:var(--ink3);font-weight:600"> 次</small></b></div>
+        <div><div style="font-size:11px;color:var(--ink3)">预估成本</div><b class="num" style="font-size:20px;font-weight:800">¥6.4</b></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--ink3);margin:6px 0 4px">逐个串行约需 50 分钟 → 并发 6 路提速 4.3×</div>
+      <div class="kv"><span>分析窗口</span><b>1,284 个 · 只跑新增与未缓存</b></div>
+      <div class="kv"><span>Token 用量</span><b>输入 142 万 → 输出 8.6 万</b></div>
+      <div class="kv"><span>产出</span><b>需求 40 · 竞品信号 22 · 情绪记录 1,284</b></div>
+      <div class="kv"><span>失败重试</span><b style="color:#0E9F6E">3 次，均已成功</b></div>
+      <div class="kv"><span>主备切换</span><b>0 次 · 主模型 豆包 doubao-seed-1.6</b></div>
+    </div>
+  </div>
+  ${staleModal ? staleModalHTML : ''}
+  `;
+}
+
+/* ============================================================
+   15. INIT
+============================================================ */
+render();
+</script>
+</body>
+</html>
