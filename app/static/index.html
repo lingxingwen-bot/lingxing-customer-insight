@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>客户洞察分析系统 · 领星ERP</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>
+      </div>
+      <div class="brand-txt"><b>客户洞察</b><span>领星ERP · 实施分析系统</span></div>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="nav-label">工作区</div>
+      <a class="nav-item" data-route="/dashboard" href="#/dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></svg>工作台总览</a>
+      <a class="nav-item" data-route="/customers" href="#/customers"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>客户列表</a>
+      <a class="nav-item" data-route="/requirements" href="#/requirements"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>需求中心</a>
+      <div class="nav-label">系统</div>
+      <a class="nav-item" data-route="/settings" href="#/settings"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg>数据接入与设置</a>
+    </nav>
+    <div class="side-foot">
+      <div class="sync-card">
+        <div class="sync-line"><span class="pulse" id="sidePulse"></span> <span id="sideWecom">企微数据源检测中…</span></div>
+        <div class="sync-meta" id="sideSync">尚未同步</div>
+      </div>
+      <div class="side-user">
+        <div class="avatar">黄</div>
+        <div><b>黄嘉俊</b><span>实施顾问 · 六组</span></div>
+      </div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb"><span id="crumbGroup">工作区</span><i>/</i><b id="crumbName">工作台总览</b></div>
+      <div class="topbar-right">
+        <div class="search" onclick="focusCustomerSearch()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>搜索客户名称 / ID…</span><kbd>/</kbd></div>
+        <button class="btn sm" id="btnTopSync" onclick="startSync('today')">⟳ 同步今日</button>
+        <div class="avatar">黄</div>
+      </div>
+    </header>
+    <div class="view" id="view"><div class="empty"><span class="spin"></span>加载中…</div></div>
+  </main>
+</div>
+<div id="modalRoot"></div>
+<div id="jobBanner"></div>
+<div id="toastRoot"></div>
+<script src="/app.js"></script>
+</body>
+</html>

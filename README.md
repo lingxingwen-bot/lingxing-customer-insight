@@ -2,7 +2,95 @@
 
 从企微聊天记录（[wecom-local](https://github.com/BobbyCats/wecom-local)）自动识别客户、提炼**实施需求、产品优化需求、竞品信号、客户情绪**的一站式客户洞察系统。
 
-本仓库是它的 **设计方案 + 高保真可交互原型**，单文件 HTML：不用装任何东西、不用起服务，双击用浏览器打开就能看、能点。
+本仓库包含两部分：
+
+1. **本地可运行版 MVP（`app/`）**：纯 Python 标准库，读你本机企业微信聊天记录（wecom-local）→ SQLite → 配置自己的模型 API → 并发分析 → 本地 Web 界面。同事把仓库 clone 下来就能在自己电脑上跑。
+2. **设计方案 + 高保真可交互原型（`customer-insight-design.html`）**：单文件 HTML，双击用浏览器打开就能看设计全貌与可点原型。
+
+---
+
+## 本地运行版（MVP · v0.9.0，可直接使用）
+
+### 环境要求
+
+- macOS（或能运行 `wecom-local` 的系统）、Python 3.9+（**不需要安装任何第三方依赖**）
+- 本机已安装并登录 **企业微信桌面端**
+- 已安装 [wecom-local](https://github.com/BobbyCats/wecom-local)，可执行文件在 `~/.local/bin/wecom-local`（或用环境变量 `WECOM_BIN` 指定）
+- 一个大模型 API Key（豆包火山方舟 / DeepSeek / OpenAI / 通义千问 / 任意 OpenAI 兼容接口；暂不配可以先用内置「演示模型」体验）
+
+### 启动
+
+```bash
+git clone https://github.com/lingxingwen-bot/lingxing-customer-insight.git
+cd lingxing-customer-insight
+python3 app/server.py          # 默认 http://127.0.0.1:8765 ，可加端口参数：python3 app/server.py 8800
+# 或者：./start.sh（等价）
+```
+
+浏览器打开 **http://127.0.0.1:8765** 即可使用。数据全部落在本机 `app/data/`（已 gitignore，绝不入库）：
+`app/data/app.db`（SQLite）、`app/data/settings.json`（模型配置 + API Key，权限 600）。
+
+### 首次使用 3 步
+
+1. **同步客户群**：工作台点「仅扫描群名」（3 秒：扫描 960+ 会话，命中 680+ 领星群，按群名里的客户 ID 识别公司、同 ID 多群自动合并为一家客户）；再点「同步今日聊天记录」（或数据接入页里的「同步近 7 天」，约 1~2 分钟，wecom-local 只能串行调用）。
+2. **配置模型**：进「数据接入与设置」→ 选服务商 → 填 Base URL / 模型名 / API Key → 保存 →「测试连接」。也可以点「演示模型（Mock）」不配 Key 先体验流程（结果会明确标注为演示、非真实 AI 分析）。
+3. **开始分析**：工作台「分析 Top 20 活跃客户」批量分析（后台线程池并发，并发数可调）；或任意客户 360 里点「立即分析」或「识别群成员 / KP」。
+
+### 已实现的功能（对照设计原型）
+
+| 模块 | 实现内容 |
+| --- | --- |
+| 客户识别 | `parser.py` 解析群名「ID + 公司名 + 领星/ASINKING 服务群」（顺序不限），排除内部群；同客户 ID 多个群（服务群 / 财务群 / 供应链群 / 广告群 / 关务群 / 培训群）自动合并；无 ID 的领星群建为待确认客户 `P-xxxx` |
+| 数据同步 | `wecom.py` 封装 wecom-local（全局锁串行，失败重试）；`sync.py` 支持 仅扫描群名 / 今日 / 近 7 天 / 近 30 天 / 全部，消息入库 SQLite（消息、群、成员、去重） |
+| AI 分析 | `analyze.py` + `llm.py`：OpenAI 兼容 Chat Completions，多线程并发；一次调用产出 摘要 + 业务画像 + 实施需求 + 产品优化需求 + 竞品信号(L1–L4) + 情绪指数；每条结论带 原话 quote / 发言人 / 时间 / 置信度，并回配到证据消息 `message_id` |
+| 健康分 | 情绪指数 − 需求负荷扣分 − 竞品扣分（L4 −30 / L3 −20 / L2 −10 / L1 −2）− 负面占比扣分 → 健康 / 需关注 / 风险 / 流失预警 |
+| 工作台总览 | KPI、客户健康分布环图、实施/优化需求分类分布、风险客户、最新需求、最近竞品信号、数据源与模型状态、一键同步/分析 |
+| 客户列表 | 602 家客户；搜索客户名称 / ID / 别名；筛选：客户等级 S/A/B/C/未赋级、实施状态（实施中/已验收）、使用板块、业务情况（平台/配送）、健康状态（健康/需关注/风险/流失预警/未分析）；**CSV 导入实施状态**（带模板下载） |
+| 客户 360 | 六个平级页签：概览 / 实施需求 / 产品优化需求 / 竞品 / 情绪 / 会话纪要；头部可直接改客户等级与实施状态；「识别群成员 / KP」拉取群成员并推断老板/财务/供应链/运营/IT 角色 |
+| 客户业务画像 | 平台、配送方式、主营品类、主要站点、使用板块（来自 AI 抽取） |
+| 需求中心 | 实施需求与产品优化需求两列并行（互不挤占）、优先级筛选、状态流转（待确认→已确认→已提单→已解决/已忽略）、复制需求文案 |
+| 会话纪要 | 按客户/群筛选的历史消息气泡（领星同事右侧蓝底），需求证据 / 竞品证据自动打标签，按天分隔，加载更早消息 |
+| 设置 | 豆包 / DeepSeek / OpenAI / 通义千问 / 自定义 / 演示模型；Base URL、模型名、API Key（回显脱敏、只存本机）、温度、分析并发；测试连接；企微数据源状态；封装分发说明 |
+
+### 目录结构（app/）
+
+```
+app/
+├── server.py      # HTTP 服务（ThreadingHTTPServer）：静态页面 + JSON API（端口 8765）
+├── db.py          # SQLite schema + settings.json 读写
+├── parser.py      # 群名 → 客户 ID / 公司名 / 群类型
+├── wecom.py       # wecom-local CLI 封装（串行锁）
+├── sync.py        # 会话扫描 → 客户/群；按时间窗拉消息
+├── members.py     # 群成员缓存 + KP 角色推断
+├── llm.py         # OpenAI 兼容 Chat Completions 客户端 + 服务商列表
+├── analyze.py     # 提示词、并发分析、mock 演示模型、健康分
+├── jobs.py        # 后台任务内存进度表
+├── static/        # index.html / app.js / style.css（原生 JS，无构建）
+└── data/          # 运行时生成：app.db + settings.json（已 gitignore）
+```
+
+### 主要 API（供二次开发）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/status` | 企微状态、数据量、模型配置、上次同步 |
+| GET | `/api/dashboard` | 工作台统计（KPI、健康分布、风险客户、最近需求/竞品） |
+| GET | `/api/customers?q&grade&stage&module&biz&status` | 客户列表（筛选 / 搜索） |
+| GET | `/api/customers/<id>` | 客户 360 详情（群、需求、竞品、情绪、成员） |
+| GET | `/api/customers/<id>/messages?limit&conv` | 会话纪要 |
+| PATCH | `/api/customers/<id>` | 改等级 `grade` / 实施状态 `stage`（仅 实施中/已验收） |
+| POST | `/api/customers/<id>/sync` | 同步该客户近 14 天消息 |
+| POST | `/api/customers/<id>/members` | 拉取群成员并识别 KP（`force:true` 强制刷新） |
+| POST | `/api/customers/<id>/analyze` | 单客户立即分析（同步返回） |
+| POST | `/api/sync` | 后台同步 `{scope: scan\|today\|7d\|30d\|all}` → `job_id` |
+| POST | `/api/analyze` | 后台批量分析 `{limit}` 或 `{ids:[...]}` → `job_id` |
+| GET | `/api/jobs/<id>` | 任务进度 |
+| GET/POST | `/api/settings` | 读/存模型配置（Key 只回显掩码） |
+| POST | `/api/settings/test` | 测试模型连接 |
+| GET | `/api/requirements?kind&priority` | 需求中心 |
+| PATCH | `/api/requirements/<id>` | 需求状态流转 |
+
+> 本地服务只监听 `127.0.0.1`，不做局域网暴露；API Key 只保存在本机 `app/data/settings.json`。
 
 ---
 
@@ -63,7 +151,8 @@ git clone https://github.com/lingxingwen-bot/lingxing-customer-insight.git
 
 ```
 lingxing-customer-insight/
-├── customer-insight-design.html   # 全部内容（单文件，内联 CSS / JS，无外部依赖）
+├── app/                           # 本地可运行版 MVP（Python 标准库 + 原生 JS）
+├── customer-insight-design.html   # 设计方案 + 高保真原型（单文件，无外部依赖）
 ├── CHANGELOG.md                   # 版本记录
 ├── README.md
 └── .gitignore
@@ -73,8 +162,8 @@ lingxing-customer-insight/
 
 ## 待办 / Roadmap
 
-- [ ] 封装为桌面应用（Electron / Tauri），内置 wecom-local 采集与本地数据库
-- [ ] 接入真实企微聊天数据 + 模型 API 并发分析
-- [ ] 飞书需求单：从「一键预填跳转」升级为「自动提交」
-- [ ] 客户列表接入全量客户（原型当前为 8 条示例数据）
+- [x] 本地可运行 MVP：wecom-local 采集 + SQLite + 模型 API 并发分析 + 本地 Web 界面（v0.9.0）
+- [ ] 封装为桌面应用 / 一键安装包（双击启动、内置 wecom-local）
+- [ ] 飞书需求单：从「复制文案 / 一键预填跳转」升级为「自动提交」
 - [ ] 增强设计中的 P0 功能：我的待办 / 需求闭环 · 群成员异动 · 回复助手 · 交接与周报导出
+- [ ] 竞品雷达 / 情绪与预警独立页面（当前聚合在工作台与客户 360）
