@@ -29,6 +29,8 @@ import wecom  # noqa: E402
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TZ = datetime.timezone(datetime.timedelta(hours=8))
+APP_NAME = "customer-insight"
+APP_VERSION = "0.10.0"
 
 _DOCTOR_CACHE = {"at": 0, "val": None}
 _DOCTOR_LOCK = threading.Lock()
@@ -591,6 +593,8 @@ class Handler(BaseHTTPRequestHandler):
                     rel = rel[len("static/"):]
                 return self._serve_static(rel)
 
+            if method == "GET" and path == "/api/health":
+                return self._send_json({"ok": True, "app": APP_NAME, "version": APP_VERSION, "pid": os.getpid()})
             if method == "GET" and path == "/api/status":
                 return self._send_json(api_status())
             if method == "GET" and path == "/api/dashboard":
@@ -730,11 +734,23 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST" and path == "/api/settings/test-wecom":
                 return self._send_json(api_wecom_test())
 
+            if method == "POST" and path == "/api/shutdown":
+                threading.Thread(target=self._delayed_shutdown, daemon=True).start()
+                return self._send_json({"ok": True, "message": "本地服务已关闭"})
+
             return self._send_json({"error": "not found", "path": path}, 404)
         except Exception as e:
             import traceback
             traceback.print_exc()
             return self._send_json({"error": "服务器内部错误：%s" % str(e)[:200]}, 500)
+
+    def _delayed_shutdown(self):
+        time.sleep(0.5)
+        try:
+            self.server.shutdown()
+            self.server.server_close()
+        except Exception:
+            pass
 
     def do_GET(self):
         self._route("GET")
@@ -751,12 +767,31 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("CI_PORT", "8765"))
+    # 启动程序（Windows/macOS）可设置 CI_LOG_FILE：把 stdout/stderr 直接写入日志文件，无需终端窗口
+    log_path = (os.environ.get("CI_LOG_FILE") or "").strip()
+    if log_path:
+        try:
+            log_dir = os.path.dirname(os.path.abspath(log_path))
+            if log_dir:
+                os.makedirs(log_dir, exist_ok=True)
+            lf = open(log_path, "a", buffering=1, encoding="utf-8", errors="replace")
+            sys.stdout = lf
+            sys.stderr = lf
+        except Exception:
+            pass
     db.init()
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    # 记录进程号，供启动程序 / 排查使用
+    try:
+        with open(os.path.join(db.DATA_DIR, "server.pid"), "w") as f:
+            f.write(str(os.getpid()))
+    except Exception:
+        pass
     print("客户洞察分析系统已启动 → http://127.0.0.1:%d" % port, flush=True)
     print("数据目录：%s" % db.DATA_DIR, flush=True)
     try:
         httpd.serve_forever()
+        print("\n本地服务已关闭", flush=True)
     except KeyboardInterrupt:
         print("\n已停止")
 

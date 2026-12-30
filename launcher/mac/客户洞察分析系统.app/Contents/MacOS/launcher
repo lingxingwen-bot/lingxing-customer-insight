@@ -1,0 +1,89 @@
+#!/bin/bash
+# 客户洞察分析系统 · macOS 启动器
+# 双击「客户洞察分析系统.app」即可：
+#   1) 检查本地服务是否已在运行（/api/health）
+#   2) 没运行就后台启动 app/server.py（无终端窗口，日志写到 app/data/launcher.log）
+#   3) 用 Chrome / Edge 的「应用窗口」模式打开（没有就退回默认浏览器）
+# 退出：点页面左下角「⏻ 退出系统」。
+set -u
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+APP_BUNDLE="$(cd "$HERE/../.." && pwd)"
+ROOT="$(cd "$APP_BUNDLE/.." && pwd)"          # 仓库根目录（.app 放在仓库根）
+PORT="${CI_PORT:-8765}"
+URL="http://127.0.0.1:${PORT}"
+DATA_DIR="${CI_DATA_DIR:-$ROOT/app/data}"
+LOG="${DATA_DIR}/launcher.log"
+
+show_err() {
+  /usr/bin/osascript -e "display dialog \"$1\" buttons {\"好\"} default button 1 with title \"客户洞察分析系统\" with icon caution" >/dev/null 2>&1 || true
+}
+
+health_ok() {
+  /usr/bin/curl -fsS --max-time 2 "${URL}/api/health" 2>/dev/null | /usr/bin/grep -q 'customer-insight'
+}
+
+find_python() {
+  local cand
+  for cand in "${CI_PYTHON:-}" "$(command -v python3 2>/dev/null || true)" \
+      /opt/homebrew/bin/python3 /usr/local/bin/python3 \
+      /Library/Frameworks/Python.framework/Versions/Current/bin/python3 \
+      /Library/Developer/CommandLineTools/usr/bin/python3 \
+      /Applications/Xcode.app/Contents/Developer/usr/bin/python3; do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
+      printf '%s' "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if [ ! -f "$ROOT/app/server.py" ]; then
+  show_err "找不到程序文件：$ROOT/app/server.py\n请把「客户洞察分析系统.app」留在项目文件夹里再双击（可以拖到程序坞做快捷方式，但不要单独拷走）。"
+  exit 1
+fi
+
+mkdir -p "$DATA_DIR" 2>/dev/null
+
+if ! health_ok; then
+  PY="$(find_python)" || {
+    show_err "没有找到 Python 3.9 及以上版本。\n请先安装 Python 3（https://www.python.org/downloads/），装好后再重新双击本程序。"
+    exit 1
+  }
+  # 日志超过 2MB 就先转存一份
+  if [ -f "$LOG" ] && [ "$(stat -f%z "$LOG" 2>/dev/null || echo 0)" -gt 2000000 ]; then
+    mv -f "$LOG" "${LOG}.1" 2>/dev/null
+  fi
+  echo "==== $(date '+%Y-%m-%d %H:%M:%S') 启动：${PY} app/server.py ${PORT}" >> "$LOG"
+  nohup "$PY" "$ROOT/app/server.py" "$PORT" >> "$LOG" 2>&1 < /dev/null &
+  ok=0
+  for _ in $(seq 1 120); do
+    if health_ok; then ok=1; break; fi
+    sleep 0.25
+  done
+  if [ "$ok" != "1" ]; then
+    if /usr/bin/grep -q "Address already in use" "$LOG" 2>/dev/null; then
+      show_err "端口 ${PORT} 被其他程序占用了。\n请先关闭占用该端口的程序，或设置环境变量 CI_PORT 换一个端口后重试。"
+    else
+      tail_msg="$(tail -n 3 "$LOG" 2>/dev/null | tr '\n' ' ' | cut -c1-300)"
+      show_err "本地服务启动失败（端口 ${PORT}）。\n日志：${LOG}\n${tail_msg}"
+    fi
+    exit 1
+  fi
+fi
+
+# 打开窗口（CI_NO_BROWSER=1 时只启动服务不开窗口，用于调试）
+if [ "${CI_NO_BROWSER:-0}" = "1" ]; then
+  exit 0
+fi
+
+for b in "/Applications/Google Chrome.app" "/Applications/Microsoft Edge.app" "/Applications/Brave Browser.app" "/Applications/Chromium.app" "$HOME/Applications/Google Chrome.app"; do
+  if [ -d "$b" ]; then
+    if open -na "$b" --args "--app=${URL}" "--window-size=1440,920" >/dev/null 2>&1; then
+      exit 0
+    fi
+  fi
+done
+open "$URL" >/dev/null 2>&1
+exit 0

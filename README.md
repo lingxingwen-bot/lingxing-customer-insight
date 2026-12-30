@@ -9,7 +9,7 @@
 
 ---
 
-## 本地运行版（MVP · v0.9.4，可直接使用）
+## 本地运行版（MVP · v0.10.0，可直接使用）
 
 > macOS 走 wecom-local（下文不变）；**Windows 走 wecom-agent，见后面的「Windows 版」章节**。
 
@@ -20,16 +20,29 @@
 - 已安装 [wecom-local](https://github.com/BobbyCats/wecom-local)，可执行文件在 `~/.local/bin/wecom-local`（或用环境变量 `WECOM_BIN` 指定）
 - 一个大模型 API Key（豆包火山方舟 / DeepSeek / OpenAI / 通义千问 / 任意 OpenAI 兼容接口；暂不配可以先用内置「演示模型」体验）
 
-### 启动
+### 启动（双击启动程序，无需终端 / 不用输网址）
 
 ```bash
 git clone https://github.com/lingxingwen-bot/lingxing-customer-insight.git
-cd lingxing-customer-insight
-python3 app/server.py          # 默认 http://127.0.0.1:8765 ，可加端口参数：python3 app/server.py 8800
-# 或者：./start.sh（等价）
 ```
 
-浏览器打开 **http://127.0.0.1:8765** 即可使用。数据全部落在本机 `app/data/`（已 gitignore，绝不入库）：
+clone 下来后，直接在仓库文件夹里双击对应系统的启动程序即可：
+
+| 系统 | 双击这个 | 说明 |
+| --- | --- | --- |
+| **macOS** | `客户洞察分析系统.app` | 自动检查/后台启动本地服务（无终端窗口），用 Chrome / Edge 的「应用窗口」模式打开（没有就退回默认浏览器）；可拖到程序坞（Dock）当快捷方式，但别把 .app 单独拷走（它按相对路径找 app/） |
+| **Windows** | `客户洞察分析系统.exe` | 自动找 python（注册表 / 常见安装目录 / PATH，自动跳过微软商店占位别名）→ 后台启动服务（无黑窗）→ 用 Edge / Chrome 应用窗口打开；需要本机已装 Python 3.9+ |
+| 两端通用 | 页面左下角「⏻ 退出系统」 | 关闭本地服务；下次使用重新双击启动程序即可（服务已在运行时会直接再开一个窗口，不会重复启动） |
+
+启动程序的行为（两端一致）：先探测 `http://127.0.0.1:8765/api/health` → 已在运行就直接开窗口；没运行就后台启动 `app/server.py` 并等它就绪（最长 40 秒，失败会弹窗提示原因和日志位置）→ 再开窗口。日志在 `app/data/launcher.log`。找不到 Python、端口被占用都会弹出中文提示。
+
+- 进阶 / 调试仍可用命令行：`python3 app/server.py`（macOS 也可 `./start.sh`；Windows 的 `start.bat` 保留作控制台方式）。
+- 端口 / Python 路径可用环境变量覆盖：`CI_PORT`、`CI_PYTHON`、`CI_NO_BROWSER=1`（只起服务不开窗口）。
+- 源码在 `launcher/`：`launcher/mac/`（.app 模板 + `build.sh` 一键重建）、`launcher/windows/Launcher.cs` + `build.bat`（用 Windows 自带的 .NET Framework `csc.exe` 编译，无需额外依赖）、`launcher/icon/`（图标）。
+- 从浏览器直接下载 zip（而不是 `git clone`）的：macOS 首次打开若提示「无法验证开发者」，在 .app 上**右键 → 打开**一次即可；Windows 若被杀毒软件拦截，可用 `start.bat` 兜底。
+
+数据全部落在本机 `app/data/`（已 gitignore，绝不入库）：
+`app/data/app.db`（SQLite）、`app/data/settings.json`（模型配置 + API Key，权限 600）。数据全部落在本机 `app/data/`（已 gitignore，绝不入库）：
 `app/data/app.db`（SQLite）、`app/data/settings.json`（模型配置 + API Key，权限 600）。
 
 ### 首次使用 3 步
@@ -57,8 +70,12 @@ python3 app/server.py          # 默认 http://127.0.0.1:8765 ，可加端口参
 ### 目录结构（app/）
 
 ```
+launcher/
+├── mac/           # 客户洞察分析系统.app 模板（Info.plist + 启动脚本 launcher）+ build.sh 重建到仓库根目录
+├── windows/       # Launcher.cs（C# 启动器源码）+ build.bat 编译成仓库根目录的「客户洞察分析系统.exe」
+└── icon/          # 图标：AppIcon.icns（mac）/ app.ico（win）/ icon-256.png（预览）
 app/
-├── server.py      # HTTP 服务（ThreadingHTTPServer）：静态页面 + JSON API（端口 8765）
+├── server.py      # HTTP 服务（ThreadingHTTPServer）：静态页面 + JSON API（端口 8765；/api/health、/api/shutdown）
 ├── db.py          # SQLite schema + settings.json 读写
 ├── parser.py      # 群名 → 客户 ID / 公司名 / 群类型
 ├── wecom.py       # wecom-local CLI 封装（串行锁）；Windows 下切换为 wecom_win
@@ -77,6 +94,8 @@ app/
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
+| GET | `/api/health` | 轻量健康检查 `{ok, app, version, pid}`（启动程序用它判断服务是否已就绪） |
+| POST | `/api/shutdown` | 关闭本地服务（页面「⏻ 退出系统」调用） |
 | GET | `/api/status` | 企微状态、数据量、模型配置、上次同步 |
 | GET | `/api/dashboard` | 工作台统计（KPI、健康分布、风险客户、最近需求/竞品） |
 | GET | `/api/customers?q&grade&stage&module&biz&status` | 客户列表（筛选 / 搜索） |
@@ -122,7 +141,8 @@ app/
 ```bat
 git clone https://github.com/lingxingwen-bot/lingxing-customer-insight.git
 cd lingxing-customer-insight
-start.bat                        :: 等价于 python app\server.py，默认 http://127.0.0.1:8765
+:: 推荐：直接双击仓库根目录的「客户洞察分析系统.exe」（自动起服务 + 应用窗口，无黑窗）
+:: 控制台方式（排查用）：start.bat 等价于 python app\server.py，默认 http://127.0.0.1:8765
 ```
 
 1. 浏览器打开 http://127.0.0.1:8765 →「数据接入与设置」
@@ -138,7 +158,8 @@ start.bat                        :: 等价于 python app\server.py，默认 http
 | --- | --- | --- |
 | 数据源 | wecom-local（`~/.local/bin/wecom-local`） | wecom-agent 的 `decrypt/windows/run.ps1`（经 `app/win/run_wecom.ps1` 固定 UTF-8 输出） |
 | 单页拉取条数 | 100 | 500（每次调用都要重新取密钥，减少翻页次数） |
-| 启动脚本 | `./start.sh` | `start.bat` |
+| 启动程序 | `客户洞察分析系统.app`（双击） | `客户洞察分析系统.exe`（双击） |
+| 命令行兜底 | `./start.sh` / `python3 app/server.py` | `start.bat` / `python app\server.py` |
 | 配置项 | 无 | 设置页「Windows 数据源」：wecom-agent 目录 / 企业微信数据目录 |
 | 专属接口 | — | `POST /api/settings/test-wecom`（设置页「检测数据源」） |
 
@@ -208,12 +229,23 @@ git clone https://github.com/lingxingwen-bot/lingxing-customer-insight.git
 
 ```
 lingxing-customer-insight/
+├── 客户洞察分析系统.app            # macOS 启动程序（双击即用，图标 / 无终端窗口）
+├── 客户洞察分析系统.exe            # Windows 启动程序（双击即用，无黑窗；由 launcher/windows/build.bat 编译）
 ├── app/                           # 本地可运行版 MVP（Python 标准库 + 原生 JS）
+├── launcher/                      # 双端启动程序源码与图标（mac 模板 / win C# / icon）
 ├── customer-insight-design.html   # 设计方案 + 高保真原型（单文件，无外部依赖）
+├── start.sh / start.bat           # 命令行启动（调试兜底，等价于 python app/server.py）
 ├── CHANGELOG.md                   # 版本记录
 ├── README.md
 └── .gitignore
 ```
+
+### 双端同步更新约定（macOS + Windows）
+
+- 以后所有更新（新功能 / 修复 / 文档）**必须同时考虑 macOS 与 Windows 两端**；界面、业务、同步逻辑两端共用同一套 Python + 前端代码，改一处两端同时生效。
+- 平台差异只允许出现在：`app/wecom.py`（macOS wecom-local）⇄ `app/wecom_win.py`（Windows wecom-agent）、`launcher/mac/` ⇄ `launcher/windows/`。
+- 涉及启动程序的改动（改 `.app` 里的 launcher 脚本后跑 `launcher/mac/build.sh`；改 `Launcher.cs` 后在 Windows 上跑 `launcher/windows/build.bat` 重新生成 exe，再提交回仓库）；只是改了 `app/` 里的代码则不需要重编启动程序。
+- 每次发版检查清单：两端各双击一次启动程序 → 打开窗口 → 退出系统 → 再启动；CHANGELOG 写清是否影响双端。
 
 ---
 
@@ -221,7 +253,8 @@ lingxing-customer-insight/
 
 - [x] 本地可运行 MVP：wecom-local 采集 + SQLite + 模型 API 并发分析 + 本地 Web 界面（v0.9.0）
 - [x] Windows 数据源：接 wecom-agent 的 Windows 本地读取 + 设置页数据源配置（v0.9.1，macOS 不变）
-- [ ] 封装为桌面应用 / 一键安装包（双击启动、内置 wecom-local）
+- [x] 桌面启动程序：macOS `.app` + Windows `.exe`，双击即用（自动起服务 + 应用窗口，v0.10.0）
+- [ ] 一键安装包（内置 Python 运行时 / 自动拉取 wecom-local、wecom-agent）
 - [ ] 飞书需求单：从「复制文案 / 一键预填跳转」升级为「自动提交」
 - [ ] 增强设计中的 P0 功能：我的待办 / 需求闭环 · 群成员异动 · 回复助手 · 交接与周报导出
 - [ ] 竞品雷达 / 情绪与预警独立页面（当前聚合在工作台与客户 360）

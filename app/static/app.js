@@ -49,6 +49,13 @@ function toast(msg, type) {
   setTimeout(() => { el.remove(); }, 4200);
 }
 
+async function quitApp() {
+  if (!confirm('退出后将关闭本地服务，下次使用需要重新双击「客户洞察分析系统」启动程序。\n确定退出吗？')) return;
+  try { await api('/api/shutdown', { method: 'POST', body: {} }); } catch (e) { /* 服务可能已经先退出了 */ }
+  document.body.innerHTML = `<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f3f5fa;z-index:9999;font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif"><div style="text-align:center;color:#334155"><div style="font-size:40px;margin-bottom:12px">👋</div><div style="font-size:18px;font-weight:700;margin-bottom:6px">客户洞察分析系统已退出</div><div style="font-size:13px;color:#64748b;line-height:1.7">本地服务已关闭，可以直接关闭这个窗口。<br>下次使用请重新双击「客户洞察分析系统」启动程序。</div></div></div>`;
+  setTimeout(() => { try { window.close(); } catch (e) { /* ignore */ } }, 800);
+}
+
 async function api(path, opts) {
   opts = opts || {};
   const init = { method: opts.method || 'GET', headers: {} };

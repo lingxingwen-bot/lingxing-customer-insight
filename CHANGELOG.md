@@ -1,5 +1,16 @@
 # 版本记录
 
+## v0.10.0 — 2026-12-30（macOS + Windows 双端）
+- **桌面启动程序（双端，双击即用，不用终端 / 不用输网址）**：
+  - macOS：仓库根目录 `客户洞察分析系统.app`（App Bundle + 应用图标，`LSUIElement` 不占 Dock）；双击后探测 `/api/health` → 没运行就 `nohup` 后台启动 `app/server.py`（日志 `app/data/launcher.log`）→ 用 Chrome / Edge 的 `--app` 应用窗口模式打开（没有就退回默认浏览器）；找不到 Python / 端口被占用会弹中文对话框；源码在 `launcher/mac/`，`build.sh` 可重建
+  - Windows：仓库根目录 `客户洞察分析系统.exe`（C# WinForms 无窗口启动器，用系统自带 .NET Framework 4 `csc.exe` 编译，源码 `launcher/windows/Launcher.cs` + `build.bat`）；自动从注册表 / `%LocalAppData%\Programs\Python` / PATH 找 Python 3.9+（跳过 WindowsApps 商店占位别名）→ 隐藏窗口启动服务（`CI_LOG_FILE` 写日志）→ 用 Edge / Chrome `--app` 窗口打开；带单实例互斥锁，连点两次只起一个服务
+  - 两端统一行为：服务已运行则直接再开一个窗口；启动失败弹窗带日志线索
+- **退出系统**：侧边栏底部新增「⏻ 退出系统」按钮（`POST /api/shutdown` 关闭本地服务，页面显示已退出提示）；新增 `GET /api/health`（返回 `{ok, app, version, pid}`）供启动程序探测；服务启动写 `app/data/server.pid`；`CI_LOG_FILE` 环境变量可把 stdout/stderr 直接写日志文件（Windows 无黑窗方案）
+- 图标：`launcher/icon/`（`AppIcon.icns` / `app.ico` / `icon-256.png` 预览），App 与 exe 共用
+- **双端同步更新约定**写入 README：后续所有更新同时覆盖 macOS 与 Windows；平台差异只在 `wecom.py`/`wecom_win.py` 与 `launcher/mac`、`launcher/windows`
+- `.gitattributes`：补充 `.app` 内启动脚本 LF、`.icns/.ico/.exe` 二进制
+- 实测：macOS LaunchServices 打开 .app → 后台起服务 → health 正常 → 退出关闭 → 重复启动 0.5s 复用；Windows 编译 exe 后实测启动（隐藏窗口，health OK）/ 复用 / 并发双开只起一个 / 退出关闭，全部通过
+
 ## v0.9.4 — 2026-12-30
 - **客户列表导出 CSV**：新增 `GET /api/customers/export`（UTF-8 BOM，Excel 直接打开），尊重当前筛选条件（搜索 / 等级 / 实施状态 / 使用板块 / 业务情况 / 健康状态）；列为 客户ID / 客户名称 / 客户等级 / 实施状态 / 负责人 / 健康状态 / 健康分 / 使用板块 / 业务情况 / 群数 / 消息数 / 最近活跃；客户列表头部加「⇩ 导出 CSV」按钮
 - **批量导入客户信息（以客户ID为准）**：新增 `POST /api/customers/import`，服务端一次性校验+更新，支持列 客户ID（唯一匹配键）/ 客户名称 / 客户等级 / 实施状态 / 负责人；留空单元格=不修改，「未赋级/无」清空等级，「无/-」清空负责人；等级支持 `S/A/B/C`（容忍「S级」写法），实施状态支持「验收/上线/完成」→已验收、「实施/进行」→实施中；仅按 ID 匹配，不再按名称猜测
