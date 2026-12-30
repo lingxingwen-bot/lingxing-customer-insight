@@ -31,7 +31,7 @@ import wecom  # noqa: E402
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TZ = datetime.timezone(datetime.timedelta(hours=8))
 APP_NAME = "customer-insight"
-APP_VERSION = "0.12.0"
+APP_VERSION = "0.13.0"
 
 _DOCTOR_CACHE = {"at": 0, "val": None}
 _DOCTOR_LOCK = threading.Lock()
@@ -196,6 +196,20 @@ def api_customers(params):
     where, args = _customers_where(params)
     base = " FROM customer cu " + where
     total = db.q1("SELECT COUNT(*) n " + base, tuple(args))["n"]
+    try:
+        page = int((params.get("page") or ["1"])[0] or 1)
+    except Exception:
+        page = 1
+    try:
+        page_size = int((params.get("page_size") or ["1000"])[0] or 1000)
+    except Exception:
+        page_size = 1000
+    page = max(1, page)
+    page_size = max(1, min(500, page_size))
+    pages = max(1, (total + page_size - 1) // page_size)
+    if page > pages:
+        page = pages
+    offset = (page - 1) * page_size
     rows = db.q(
         """SELECT cu.*,
              (SELECT COUNT(*) FROM conversation c WHERE c.customer_id=cu.id) AS conv_count,
@@ -206,10 +220,10 @@ def api_customers(params):
            """ + base + """ ORDER BY CASE WHEN cu.analyzed_at IS NOT NULL THEN 0 ELSE 1 END,
              CASE cu.status WHEN '流失预警' THEN 0 WHEN '风险' THEN 1 WHEN '需关注' THEN 2 WHEN '健康' THEN 3 ELSE 4 END,
              COALESCE((SELECT MAX(c.last_message_time) FROM conversation c WHERE c.customer_id=cu.id), 0) DESC,
-             cu.name LIMIT 1000""",
-        tuple(args),
+             cu.name LIMIT ? OFFSET ?""",
+        tuple(args + [page_size, offset]),
     )
-    return {"total": total, "items": [cust_json(r) for r in rows]}
+    return {"total": total, "items": [cust_json(r) for r in rows], "page": page, "page_size": page_size, "pages": pages}
 
 
 # ---------------------------------------------------------------- 客户列表：导出 / 批量导入

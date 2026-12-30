@@ -441,13 +441,17 @@ textarea.inp{height:auto;padding:8px 10px;line-height:1.6;resize:vertical;width:
 .toast.err{background:#B42318}
 .toast.ok{background:#0B7A5E}
 
-#jobBanner{position:fixed;right:24px;bottom:24px;z-index:800;width:340px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 22px 60px -20px rgba(15,23,42,.35);padding:12px 14px;display:none}
+/* 内嵌任务进度条：位于顶栏与页面内容之间，随页面布局占位，不遮挡操作 */
+#jobBanner{display:none;width:100%;max-width:1440px;margin:14px auto 0;padding:0 32px}
 #jobBanner.show{display:block}
-#jobBanner .jb-top{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700}
-#jobBanner .jb-detail{font-size:11.5px;color:var(--ink2);margin-top:4px;line-height:1.5;word-break:break-all}
-#jobBanner .jb-bar{height:6px;border-radius:6px;background:#EDF0F7;margin-top:8px;overflow:hidden}
-#jobBanner .jb-bar i{display:block;height:100%;background:linear-gradient(90deg,#4C6FFF,#7A5AF8);border-radius:6px;transition:width .3s}
-#jobBanner .jb-err{color:#B42318;font-size:11.5px;margin-top:6px;line-height:1.5;word-break:break-all}
+#jobBanner .jb-inner{background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand2);border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 6px 18px -14px rgba(15,23,42,.25)}
+#jobBanner .jb-top{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;white-space:nowrap}
+#jobBanner .jb-detail{font-size:12px;color:var(--ink2);line-height:1.5;word-break:break-all}
+#jobBanner .jb-bar{flex:1;min-width:160px;height:8px;border-radius:8px;background:#EDF0F7;overflow:hidden}
+#jobBanner .jb-bar i{display:block;height:100%;background:linear-gradient(90deg,#4C6FFF,#7A5AF8);border-radius:8px;transition:width .3s}
+#jobBanner .jb-count{font-size:12px;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
+#jobBanner .jb-err{flex-basis:100%;color:#B42318;font-size:11.5px;line-height:1.5;word-break:break-all}
+@media (max-width:900px){#jobBanner{margin-top:10px;padding:0 18px}}
 
 /* 进度 / 状态条 */
 .progress{height:6px;border-radius:6px;background:#EDF0F7;overflow:hidden}
@@ -457,6 +461,25 @@ textarea.inp{height:auto;padding:8px 10px;line-height:1.6;resize:vertical;width:
 .chips{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 .stage-sel{height:26px;font-size:11.5px;border-radius:8px;padding:0 22px 0 8px}
 .tbl td .sub{font-size:11px;color:var(--ink3);margin-top:2px;line-height:1.4}
+
+/* 客户列表：列设置 / 分页 */
+.col-panel{margin-top:10px;padding:10px 12px;border:1px dashed #D7DEEE;border-radius:10px;background:#F8FAFF}
+.col-panel-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+.col-panel-h b{font-size:12.5px;color:var(--ink)}
+.col-panel-h span{color:var(--ink3);font-size:11.5px}
+.col-panel-h .btn{margin-left:auto}
+.col-chks{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.col-chk{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:12px;color:var(--ink2);cursor:pointer;user-select:none}
+.col-chk input{margin:0;accent-color:var(--brand)}
+.col-chk.disabled{opacity:.65;cursor:default;background:#F4F6FA}
+.pager-wrap{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 10px 4px;font-size:12px;color:var(--ink3)}
+.pager{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pager .btn.sm{padding:0 9px;min-width:30px;justify-content:center}
+.pager .btn.pg.on{background:var(--brand-soft);border-color:#B9C6FF;color:var(--brand);font-weight:700}
+.pager .btn:disabled{opacity:.42;cursor:not-allowed}
+.pager-size{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.pager-size select.inp{width:86px}
+.pg-dots{color:var(--ink3);padding:0 2px}
 .kcard .k-detail{font-size:12px;color:var(--ink2);line-height:1.6;margin:4px 0 0}
 .kcard .k-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .kcard.comp-card{border-color:#E3DDFB;background:#FBFAFF}

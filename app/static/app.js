@@ -173,6 +173,41 @@ function emptyBox(icon, title, desc, btnHtml) {
 /* ================================================================
    三、全局状态 & 路由
 ================================================================ */
+const CUST_PAGE_SIZES = [20, 50, 100, 200];
+const CUST_COL_DEFS = [
+  { key: 'customer', label: '客户', fixed: true },
+  { key: 'grade', label: '等级' },
+  { key: 'biz', label: '客户业务' },
+  { key: 'kp', label: '主要 KP' },
+  { key: 'stage', label: '实施状态' },
+  { key: 'health', label: '健康分' },
+  { key: 'req', label: '需求' },
+  { key: 'comp', label: '竞品信号' },
+  { key: 'active', label: '最近活跃' },
+  { key: 'ops', label: '操作', fixed: true },
+];
+function custDefaultCols() {
+  const o = {};
+  CUST_COL_DEFS.forEach((d) => { o[d.key] = true; });
+  return o;
+}
+function loadCustCols() {
+  const out = custDefaultCols();
+  try {
+    const saved = JSON.parse(localStorage.getItem('ci_cust_cols') || 'null');
+    if (saved && typeof saved === 'object') {
+      CUST_COL_DEFS.forEach((d) => { if (!d.fixed && Object.prototype.hasOwnProperty.call(saved, d.key)) out[d.key] = !!saved[d.key]; });
+    }
+  } catch (e) { /* ignore */ }
+  return out;
+}
+function loadCustPageSize() {
+  try {
+    const n = parseInt(localStorage.getItem('ci_cust_page_size') || '', 10);
+    if (CUST_PAGE_SIZES.indexOf(n) >= 0) return n;
+  } catch (e) { /* ignore */ }
+  return 20;
+}
 const S = {
   route: { name: 'dashboard' },
   status: null,
@@ -180,7 +215,10 @@ const S = {
   custFilter: { q: '', grade: '', stage: '', module: '', biz: '', status: '' },
   customers: null,
   custTotal: 0,
-  shown: 60,
+  custPage: 1,
+  custPageSize: loadCustPageSize(),
+  custCols: loadCustCols(),
+  colPanel: false,
   detail: null,
   detailId: null,
   detailTab: '概览',
@@ -301,11 +339,16 @@ function jobBannerShow(j) {
   const label = j.type === 'sync' ? '同步企微数据' : 'AI 分析客户';
   const running = j.status === 'running';
   const pct = j.total ? Math.min(100, Math.round(((j.done || 0) * 100) / j.total)) : (running ? 6 : 100);
-  let html = `<div class="jb-top">${running ? '<span class="spin" style="color:#4C6FFF"></span>' : (j.status === 'done' ? '✅' : '⚠️')}<span>${label}${running ? '进行中' : (j.status === 'done' ? ' · 完成' : ' · 失败')}</span></div>
-    <div class="jb-detail">${esc(j.detail || '')}</div>`;
-  if (j.total) html += `<div class="jb-bar"><i style="width:${pct}%"></i></div><div class="jb-detail">${j.done || 0} / ${j.total}${j.failed ? ' · 失败 ' + j.failed : ''}</div>`;
-  else if (running) html += `<div class="jb-bar"><i style="width:${pct}%"></i></div>`;
+  const stateIcon = running ? '<span class="spin" style="color:#4C6FFF"></span>' : (j.status === 'done' ? '✅' : '⚠️');
+  const stateText = label + (running ? '进行中' : (j.status === 'done' ? ' · 完成' : ' · 失败'));
+  const count = j.total ? `${j.done || 0} / ${j.total}${j.failed ? ' · 失败 ' + j.failed : ''} · ${pct}%` : `${pct}%`;
+  let html = `<div class="jb-inner">
+    <div class="jb-top">${stateIcon}<span>${stateText}</span></div>
+    <div class="jb-detail">${esc(j.detail || '')}</div>
+    <div class="jb-bar"><i style="width:${pct}%"></i></div>
+    <div class="jb-count">${count}</div>`;
   if (j.error) html += `<div class="jb-err">${esc(j.error)}</div>`;
+  html += '</div>';
   el.innerHTML = html;
   el.classList.add('show');
 }
@@ -631,10 +674,13 @@ function custFilterQuery() {
 }
 
 async function loadCustomers() {
-  S.shown = Math.max(60, S.shown || 60);
-  const r = await api('/api/customers?' + custFilterQuery());
-  S.customers = r.items; S.custTotal = r.total;
-  S.shown = 60;
+  const qs = new URLSearchParams(custFilterQuery());
+  qs.set('page', String(S.custPage || 1));
+  qs.set('page_size', String(S.custPageSize || 20));
+  const r = await api('/api/customers?' + qs.toString());
+  S.customers = r.items || [];
+  S.custTotal = r.total || 0;
+  if (r.page) S.custPage = r.page;
 }
 
 function exportCustomers() {
@@ -649,17 +695,18 @@ function exportCustomers() {
 
 function setCustFilter(k, v) {
   S.custFilter[k] = v;
+  S.custPage = 1;
   if (k === 'q') {
     S._focusSearch = true;
     clearTimeout(S._qTimer);
     S._qTimer = setTimeout(async () => { try { await loadCustomers(); render(); } catch (e) { toast(e.message, 'err'); } }, 260);
     return;
   }
-  S.shown = 60;
   loadCustomers().then(() => render()).catch((e) => toast(e.message, 'err'));
 }
 function resetCustFilter() {
   S.custFilter = { q: '', grade: '', stage: '', module: '', biz: '', status: '' };
+  S.custPage = 1;
   loadCustomers().then(() => render()).catch((e) => toast(e.message, 'err'));
 }
 function custFilterActive() {
@@ -672,7 +719,69 @@ function restoreSearchFocus() {
   const el = $('#custSearch');
   if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { /* ignore */ } }
 }
-function showMoreCustomers() { S.shown += 60; const v = $('#view'); if (v) v.innerHTML = vCustomers(); }
+function refreshCustomersView() { const v = $('#view'); if (v) v.innerHTML = vCustomers(); }
+function gotoCustPage(p) {
+  const pages = Math.max(1, Math.ceil((S.custTotal || 0) / (S.custPageSize || 20)));
+  p = Math.min(Math.max(1, parseInt(p, 10) || 1), pages);
+  if (p === S.custPage) return;
+  S.custPage = p;
+  loadCustomers().then(() => { refreshCustomersView(); window.scrollTo({ top: 0, behavior: 'smooth' }); }).catch((e) => toast(e.message, 'err'));
+}
+function setCustPageSize(v) {
+  const n = parseInt(v, 10);
+  if (CUST_PAGE_SIZES.indexOf(n) < 0) return;
+  S.custPageSize = n;
+  S.custPage = 1;
+  try { localStorage.setItem('ci_cust_page_size', String(n)); } catch (e) { /* ignore */ }
+  loadCustomers().then(() => refreshCustomersView()).catch((e) => toast(e.message, 'err'));
+}
+function toggleCustColPanel() { S.colPanel = !S.colPanel; refreshCustomersView(); }
+function saveCustCols() { try { localStorage.setItem('ci_cust_cols', JSON.stringify(S.custCols)); } catch (e) { /* ignore */ } }
+function toggleCustCol(key, checked) {
+  const def = CUST_COL_DEFS.find((d) => d.key === key);
+  if (!def || def.fixed) return;
+  if (!S.custCols) S.custCols = custDefaultCols();
+  S.custCols[key] = !!checked;
+  saveCustCols();
+  refreshCustomersView();
+}
+function resetCustCols() {
+  S.custCols = custDefaultCols();
+  saveCustCols();
+  refreshCustomersView();
+}
+function pagerItems(page, pages) {
+  if (pages <= 7) { const a = []; for (let i = 1; i <= pages; i++) a.push(i); return a; }
+  const set = new Set([1, pages, page - 1, page, page + 1]);
+  if (page <= 3) { set.add(2); set.add(3); set.add(4); }
+  if (page >= pages - 2) { set.add(pages - 1); set.add(pages - 2); set.add(pages - 3); }
+  const nums = Array.from(set).filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < nums.length; i++) {
+    if (i > 0 && nums[i] - nums[i - 1] > 1) out.push('…');
+    out.push(nums[i]);
+  }
+  return out;
+}
+function customersPagerHtml(total, page, pages) {
+  const size = S.custPageSize || 20;
+  const nums = pagerItems(page, pages).map((n) => (n === '…'
+    ? '<span class="pg-dots">…</span>'
+    : `<button class="btn sm pg ${n === page ? 'on' : ''}" onclick="gotoCustPage(${n})">${n}</button>`)).join('');
+  return `<div class="pager-wrap">
+    <div>第 ${total ? (page - 1) * size + 1 : 0}–${Math.min(page * size, total)} 条 / 共 ${total} 条${custFilterActive() ? ' · 筛选后' : ''} · 第 ${page} / ${pages} 页</div>
+    <div class="pager">
+      <label class="pager-size">每页
+        <select class="inp sm" onchange="setCustPageSize(this.value)">${CUST_PAGE_SIZES.map((n) => `<option value="${n}" ${n === size ? 'selected' : ''}>${n} 条</option>`).join('')}</select>
+      </label>
+      <button class="btn sm" ${page <= 1 ? 'disabled' : ''} onclick="gotoCustPage(1)">« 首页</button>
+      <button class="btn sm" ${page <= 1 ? 'disabled' : ''} onclick="gotoCustPage(${page - 1})">‹ 上一页</button>
+      ${nums}
+      <button class="btn sm" ${page >= pages ? 'disabled' : ''} onclick="gotoCustPage(${page + 1})">下一页 ›</button>
+      <button class="btn sm" ${page >= pages ? 'disabled' : ''} onclick="gotoCustPage(${pages})">末页 »</button>
+    </div>
+  </div>`;
+}
 
 function fchip(label, active, onclick) {
   return `<span class="chip fchip ${active ? 'on' : ''}" onclick="${onclick}">${esc(label)}</span>`;
@@ -682,40 +791,54 @@ let IMPORT = { open: false, msg: '', busy: false };
 
 function vCustomers() {
   const f = S.custFilter;
-  const rowsAll = S.customers || [];
-  const rows = rowsAll.slice(0, S.shown);
+  const rows = S.customers || [];
   const total = S.custTotal;
+  const pageSize = S.custPageSize || 20;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, S.custPage || 1), pages);
+  if (S.custPage !== page) S.custPage = page;
 
   const fbar = (label, key, opts) => `<div class="fbar"><span class="flab">${esc(label)}</span>${opts.map(([v, l]) => fchip(l, f[key] === v, `setCustFilter('${key}','${v}')`)).join('')}</div>`;
 
-  const body = rows.map((c) => {
-    const kp = (c.kp || []).slice(0, 2).map((p) => p.name + (p.role && p.role !== '成员' ? '（' + p.role + '）' : '')).join('、');
-    const biz = (c.platforms || []).map((p) => `<span class="chip blue">${esc(p)}</span>`).join('') + (c.logistics || []).map((l) => `<span class="chip teal">${esc(l)}</span>`).join('');
-    const mods = (c.modules || []).length ? '板块：' + c.modules.join(' · ') : '';
-    const reqs = (c.impl_cnt || c.opt_cnt)
-      ? `${c.impl_cnt ? `<span class="badge teal">实施 ${c.impl_cnt}</span> ` : ''}${c.opt_cnt ? `<span class="badge violet">优化 ${c.opt_cnt}</span>` : ''}`
-      : '<span class="muted">—</span>';
-    return `<tr class="link" onclick="goCustomer('${esc(c.id)}')">
-      <td><div class="cust"><div class="c-ava" style="background:${avaColor(c.id)}">${esc(shortName(c.name))}</div><div><div class="c-name">${esc(c.name)}</div><div class="c-id">${esc(c.id)}${c.conv_count > 1 ? ' · ' + c.conv_count + ' 个群' : ''}</div></div></div></td>
-      <td>${gradeHtml(c.grade)}</td>
-      <td>${biz || mods ? `<div class="chips">${biz || '<span class="muted">未识别</span>'}</div>${mods ? `<div class="sub" title="${esc(mods)}" style="max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(mods)}</div>` : ''}` : '<span class="muted">待分析</span>'}</td>
-      <td style="font-size:12px;color:var(--ink2);max-width:140px">${kp ? esc(kp) : '<span class="muted">—</span>'}</td>
-      <td>${stageBadge(c.stage)}</td>
-      <td>${healthBar(c.health)}</td>
-      <td>${reqs}</td>
-      <td>${compBadge(c.comp)}</td>
-      <td style="font-size:11.5px;color:var(--ink3);white-space:nowrap">${c.last_active ? ago(c.last_active) : '—'}</td>
-      <td style="white-space:nowrap"><span class="link-btn" onclick="event.stopPropagation();goCustomer('${esc(c.id)}')">查看客户详情 →</span></td>
-    </tr>`;
-  }).join('');
+  const cellMap = {
+    customer: (c) => `<td><div class="cust"><div class="c-ava" style="background:${avaColor(c.id)}">${esc(shortName(c.name))}</div><div><div class="c-name">${esc(c.name)}</div><div class="c-id">${esc(c.id)}${c.conv_count > 1 ? ' · ' + c.conv_count + ' 个群' : ''}</div></div></div></td>`,
+    grade: (c) => `<td>${gradeHtml(c.grade)}</td>`,
+    biz: (c) => {
+      const biz = (c.platforms || []).map((p) => `<span class="chip blue">${esc(p)}</span>`).join('') + (c.logistics || []).map((l) => `<span class="chip teal">${esc(l)}</span>`).join('');
+      const mods = (c.modules || []).length ? '板块：' + c.modules.join(' · ') : '';
+      return `<td>${biz || mods ? `<div class="chips">${biz || '<span class="muted">未识别</span>'}</div>${mods ? `<div class="sub" title="${esc(mods)}" style="max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(mods)}</div>` : ''}` : '<span class="muted">待分析</span>'}</td>`;
+    },
+    kp: (c) => {
+      const kp = (c.kp || []).slice(0, 2).map((p) => p.name + (p.role && p.role !== '成员' ? '（' + p.role + '）' : '')).join('、');
+      return `<td style="font-size:12px;color:var(--ink2);max-width:140px">${kp ? esc(kp) : '<span class="muted">—</span>'}</td>`;
+    },
+    stage: (c) => `<td>${stageBadge(c.stage)}</td>`,
+    health: (c) => `<td>${healthBar(c.health)}</td>`,
+    req: (c) => {
+      const reqs = (c.impl_cnt || c.opt_cnt)
+        ? `${c.impl_cnt ? `<span class="badge teal">实施 ${c.impl_cnt}</span> ` : ''}${c.opt_cnt ? `<span class="badge violet">优化 ${c.opt_cnt}</span>` : ''}`
+        : '<span class="muted">—</span>';
+      return `<td>${reqs}</td>`;
+    },
+    comp: (c) => `<td>${compBadge(c.comp)}</td>`,
+    active: (c) => `<td style="font-size:11.5px;color:var(--ink3);white-space:nowrap">${c.last_active ? ago(c.last_active) : '—'}</td>`,
+    ops: (c) => `<td style="white-space:nowrap"><span class="link-btn" onclick="event.stopPropagation();goCustomer('${esc(c.id)}')">查看客户详情 →</span></td>`,
+  };
+
+  const colOn = S.custCols || custDefaultCols();
+  const activeCols = CUST_COL_DEFS.filter((d) => d.fixed || colOn[d.key]);
+  const theadHtml = activeCols.map((d) => `<th>${esc(d.label)}</th>`).join('');
+  const body = rows.map((c) => `<tr class="link" onclick="goCustomer('${esc(c.id)}')">${activeCols.map((d) => cellMap[d.key](c)).join('')}</tr>`).join('');
+
+  const colPanelHtml = S.colPanel ? `<div class="col-panel">
+    <div class="col-panel-h"><b>显示列</b><span>勾选要在表格中显示的字段；「客户」「操作」固定显示，设置保存在本机。</span><button class="btn sm" onclick="resetCustCols()">恢复默认</button></div>
+    <div class="col-chks">${CUST_COL_DEFS.map((d) => `<label class="col-chk ${d.fixed ? 'disabled' : ''}"><input type="checkbox" ${colOn[d.key] ? 'checked' : ''} ${d.fixed ? 'disabled' : ''} onchange="toggleCustCol('${d.key}', this.checked)"><span>${esc(d.label)}${d.fixed ? '（固定）' : ''}</span></label>`).join('')}</div>
+  </div>` : '';
 
   const tableHtml = rows.length ? `<div class="tbl-wrap"><table class="tbl">
-    <thead><tr><th>客户</th><th>等级</th><th>客户业务</th><th>主要 KP</th><th>实施状态</th><th>健康分</th><th>需求</th><th>竞品信号</th><th>最近活跃</th><th>操作</th></tr></thead>
+    <thead><tr>${theadHtml}</tr></thead>
     <tbody>${body}</tbody></table></div>
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 10px 4px;font-size:12px;color:var(--ink3);flex-wrap:wrap;gap:8px">
-      <span>显示 ${rows.length} / ${total} 条${custFilterActive() ? ' · 筛选后' : ''}</span>
-      ${rows.length < total ? `<button class="btn sm" onclick="showMoreCustomers()">加载更多（还有 ${total - rows.length} 条）</button>` : ''}
-    </div>`
+    ${customersPagerHtml(total, page, pages)}`
     : `<div class="empty"><div class="big">🔍</div><b>没有匹配的客户</b>试试放宽筛选条件，或 <span class="link-btn" onclick="resetCustFilter()">重置筛选</span></div>`;
 
   return `
@@ -741,14 +864,16 @@ function vCustomers() {
       <div class="seg">
         ${GRADE_OPTS.map(([v, l]) => `<button class="${f.grade === v ? 'on' : ''}" onclick="setCustFilter('grade','${v}')">${l === 'S' || l === 'A' || l === 'B' || l === 'C' ? l + ' 级' : l}</button>`).join('')}
       </div>
-      <div style="margin-left:auto;font-size:12px;color:var(--ink3)">
-        筛选出 <b class="num" style="color:var(--ink)">${total}</b> 条${custFilterActive() ? ' · <span class="link-btn" onclick="resetCustFilter()">重置筛选</span>' : ''}
+      <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink3)">
+        <span>筛选出 <b class="num" style="color:var(--ink)">${total}</b> 条${custFilterActive() ? ' · <span class="link-btn" onclick="resetCustFilter()">重置筛选</span>' : ''}</span>
+        <button class="btn sm" onclick="toggleCustColPanel()">⚙ 列设置${S.colPanel ? ' ▴' : ' ▾'}</button>
       </div>
     </div>
     ${fbar('实施状态', 'stage', STAGE_OPTS.map((v) => [v, v || '全部']))}
     ${fbar('使用板块', 'module', [['', '全部']].concat(MODULE_OPTS.map((m) => [m, m])).concat([['__none__', '未识别']]))}
     ${fbar('业务情况', 'biz', [['', '全部']].concat(BIZ_OPTS.map((m) => [m, m])).concat([['__none__', '未识别']]))}
     ${fbar('健康状态', 'status', HEALTH_OPTS.map((v) => [v, v || '全部']))}
+    ${colPanelHtml}
   </div>
 
   <div class="card" style="padding:8px 18px 10px">${tableHtml}</div>
@@ -1696,6 +1821,10 @@ function vSettings() {
 ================================================================ */
 async function boot() {
   await refreshStatus();
+  const s = S.status || {};
+  const running = (s.last_sync_job && s.last_sync_job.status === 'running') ? s.last_sync_job
+    : ((s.last_analyze_job && s.last_analyze_job.status === 'running') ? s.last_analyze_job : null);
+  if (running) startPolling(running.id, running.type);
   await render();
 }
 
