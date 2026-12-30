@@ -80,6 +80,7 @@ def api_status():
         "conversations": db.q1("SELECT COUNT(*) n FROM conversation")["n"],
         "messages": db.q1("SELECT COUNT(*) n FROM message")["n"],
         "analyzed": db.q1("SELECT COUNT(*) n FROM customer WHERE analyzed_at IS NOT NULL")["n"],
+        "with_messages": db.q1("SELECT COUNT(DISTINCT customer_id) n FROM message")["n"],
     }
     last = db.q1("SELECT * FROM sync_log ORDER BY id DESC LIMIT 1")
     last_sync = dict(last) if last else None
@@ -514,11 +515,14 @@ class Handler(BaseHTTPRequestHandler):
                 scope = (body.get("scope") or "today").strip()
                 if scope not in ("scan", "today", "7d", "30d", "all"):
                     scope = "today"
+                analyze_after = bool(body.get("analyze")) and scope != "scan"
+                if analyze_after and not model_status().get("configured"):
+                    return self._send_json({"error": "还没有配置分析模型：请先到「数据接入与设置」里填 API Key（或切换为演示模型）"}, 400)
                 running = jobs.latest("sync")
                 if running and running.get("status") == "running":
                     return self._send_json({"job_id": running["id"], "running": True})
                 jid = jobs.create("sync", 0, "准备同步…")
-                threading.Thread(target=sync.run_sync_job, args=(jid, scope), daemon=True).start()
+                threading.Thread(target=sync.run_sync_job, args=(jid, scope, analyze_after), daemon=True).start()
                 return self._send_json({"job_id": jid})
 
             if method == "POST" and path == "/api/analyze":
@@ -528,6 +532,8 @@ class Handler(BaseHTTPRequestHandler):
                 ids = body.get("ids")
                 if ids:
                     ids = [str(x) for x in ids][:200]
+                elif body.get("all"):
+                    ids = analyze.select_targets(None)      # 所有有聊天记录的客户
                 else:
                     ids = analyze.select_targets(int(body.get("limit") or 20))
                 if not ids:

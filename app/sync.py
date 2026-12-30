@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """同步：① 会话列表 → 客户（群名解析 + 同 ID 合并）② 按时间窗拉取消息（串行，wecom-local 限制）。"""
 import datetime
+import threading
 import time
 
+import analyze
 import db
 import jobs
 import parser
@@ -156,6 +158,8 @@ def sync_messages(scope="today", job_id=None):
     done = 0
     failed = 0
     saved = 0
+    touched = []            # 本次拉到新消息的客户（供「同步并分析」自动触发分析）
+    seen_cust = set()
     for row in pending:
         try:
             batch = fetch_messages(row["conversation_id"], since)
@@ -168,10 +172,14 @@ def sync_messages(scope="today", job_id=None):
                 "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
                 (row["last_message_id"], since, row["conversation_id"]),
             )
+            if row["customer_id"] not in seen_cust:
+                seen_cust.add(row["customer_id"])
+                touched.append(row["customer_id"])
         done += 1
         if job_id:
             jobs.update(job_id, done=done, failed=failed, detail="同步消息 %d/%d" % (done, total))
-    return {"groups": total, "skipped": skipped, "saved": saved, "failed": failed, "since": since}
+    return {"groups": total, "skipped": skipped, "saved": saved, "failed": failed, "since": since,
+            "customer_ids": touched}
 
 
 def sync_customer(cid, days=14):
@@ -191,8 +199,12 @@ def sync_customer(cid, days=14):
     return {"groups": len(convs), "saved": saved}
 
 
-def run_sync_job(jid, scope="today"):
-    """后台线程入口：先刷新会话（客户识别），再拉消息。"""
+def run_sync_job(jid, scope="today", analyze_after=False):
+    """后台线程入口：先刷新会话（客户识别），再拉消息。
+
+    analyze_after=True 时，同步结束后对「本次拉到新消息的客户」自动启动一个 AI 分析任务，
+    job.result.analyze_job_id 返回该分析任务 id（前端接着轮询它）。
+    """
     started = db.now()
     try:
         jobs.update(jid, detail="扫描会话列表 · 群名识别客户…")
@@ -216,7 +228,20 @@ def run_sync_job(jid, scope="today"):
             db.q1("SELECT COUNT(*) c FROM customer")["c"], msg_stat["saved"], skip_txt, dur,
         )
         db.ex("INSERT INTO sync_log(kind,started_at,finished_at,status,detail) VALUES(?,?,?,?,?)", (scope, started, db.now(), "done", detail))
-        jobs.finish(jid, "done", result={**conv_stat, **msg_stat, "detail": detail})
+        res = {**conv_stat, **msg_stat, "detail": detail}
+        analyze_ids = (msg_stat.get("customer_ids") or []) if (analyze_after and scope != "scan") else []
+        if analyze_after and not analyze_ids:
+            res["analyze_note"] = "本次没有新消息，无需重新分析"
+        if analyze_ids:
+            running = jobs.latest("analyze")
+            if running and running.get("status") == "running":
+                res["analyze_note"] = "已有分析任务在进行中，本次未重复启动"
+            else:
+                jid2 = jobs.create("analyze", len(analyze_ids), "同步完成，准备分析 %d 家客户…" % len(analyze_ids))
+                res["analyze_job_id"] = jid2
+                res["analyze_total"] = len(analyze_ids)
+                threading.Thread(target=analyze.run_analysis_job, args=(jid2, analyze_ids), daemon=True).start()
+        jobs.finish(jid, "done", result=res)
     except Exception as e:
         db.ex("INSERT INTO sync_log(kind,started_at,finished_at,status,detail) VALUES(?,?,?,?,?)", (scope, started, db.now(), "failed", str(e)[:400]))
         jobs.finish(jid, "failed", error=str(e))

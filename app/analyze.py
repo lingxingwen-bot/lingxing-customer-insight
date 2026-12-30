@@ -371,14 +371,13 @@ def analyze_one(cid, settings):
 # ---------------------------------------------------------------- 批量 + 任务
 
 def select_targets(limit=20):
-    rows = db.q(
-        """SELECT cu.id FROM customer cu
+    """按 等级 → 最近活跃 排序选出要分析的客户（只挑有聊天记录的）；limit 为 None/0 表示全部。"""
+    sql = """SELECT cu.id FROM customer cu
            JOIN (SELECT customer_id, MAX(send_time) mx FROM message GROUP BY customer_id) m ON m.customer_id=cu.id
-           ORDER BY CASE cu.grade WHEN 'S' THEN 0 WHEN 'A' THEN 1 WHEN 'B' THEN 2 ELSE 3 END, m.mx DESC
-           LIMIT ?""",
-        (int(limit),),
-    )
-    return [r["id"] for r in rows]
+           ORDER BY CASE cu.grade WHEN 'S' THEN 0 WHEN 'A' THEN 1 WHEN 'B' THEN 2 ELSE 3 END, m.mx DESC"""
+    if limit:
+        return [r["id"] for r in db.q(sql + " LIMIT ?", (int(limit),))]
+    return [r["id"] for r in db.q(sql)]
 
 
 def run_analysis_job(jid, ids):

@@ -299,8 +299,19 @@ function startPolling(jobId, kind) {
     S.jobTimer = null;
     if (j.status === 'done') {
       const r = j.result || {};
-      if (j.type === 'sync') toast('同步完成：' + (r.detail || ''), 'ok');
-      else toast(`分析完成：成功 ${r.ok || 0} · 跳过 ${r.skipped || 0} · 失败 ${r.failed || 0}（${r.dur || 0}s）`, r.failed ? '' : 'ok');
+      if (j.type === 'sync') {
+        toast('同步完成：' + (r.detail || ''), 'ok');
+        if (r.analyze_job_id) {
+          toast(`同步完成 → 开始 AI 分析 ${r.analyze_total || 0} 家客户…`, 'ok');
+          S.dash = null; S.customers = null; S.detail = null; S.reqData = null;
+          await refreshStatus();
+          startPolling(r.analyze_job_id, 'analyze');
+          return;
+        }
+        if (r.analyze_note) toast(r.analyze_note);
+      } else {
+        toast(`分析完成：成功 ${r.ok || 0} · 跳过 ${r.skipped || 0} · 失败 ${r.failed || 0}（${r.dur || 0}s）`, r.failed ? '' : 'ok');
+      }
     } else {
       toast((j.type === 'analyze' ? '分析失败：' : '同步失败：') + (j.error || '未知错误'), 'err');
     }
@@ -312,9 +323,9 @@ function startPolling(jobId, kind) {
   tick();
 }
 
-async function startSync(scope) {
+async function startSync(scope, analyzeAfter) {
   try {
-    const r = await api('/api/sync', { method: 'POST', body: { scope: scope || 'today' } });
+    const r = await api('/api/sync', { method: 'POST', body: { scope: scope || 'today', analyze: !!analyzeAfter } });
     if (r.running) { toast('已有同步任务在进行中，继续显示进度'); }
     startPolling(r.job_id, 'sync');
   } catch (e) { toast(e.message, 'err'); }
@@ -326,6 +337,12 @@ async function startAnalyze(opts) {
     else toast(`已开始分析 ${r.total} 家客户（后台并发调用模型）`);
     startPolling(r.job_id, 'analyze');
   } catch (e) { toast(e.message, 'err'); }
+}
+function startAnalyzeAll() {
+  const n = (S.status && S.status.counts && S.status.counts.with_messages) || 0;
+  if (!n) { toast('还没有聊天记录可分析：请先同步聊天记录', 'err'); return; }
+  if (!confirm(`将批量分析所有有聊天记录的客户（共 ${n} 家），按当前并发设置可能需要几分钟，期间可继续使用其它页面。确定开始？`)) return;
+  startAnalyze({ all: true });
 }
 
 /* ================================================================
@@ -363,8 +380,10 @@ function vDashboard() {
     <div class="head-actions">
       <button class="btn" onclick="startSync('scan')">⟳ 仅扫描群名</button>
       <button class="btn" onclick="startSync('7d')">⟳ 同步近 7 天</button>
-      <button class="btn primary" onclick="startSync('today')">⟳ 同步今日聊天记录</button>
+      <button class="btn" onclick="startSync('today')">⟳ 同步今日聊天记录</button>
+      <button class="btn primary" onclick="startSync('today', true)">⟳ 同步今日并分析</button>
       <button class="btn soft" onclick="startAnalyze({limit:20})">✦ 分析 Top 20 活跃客户</button>
+      <button class="btn soft" onclick="startAnalyzeAll()">✦ 分析全部客户</button>
     </div>
   </div>`;
 
@@ -377,7 +396,7 @@ function vDashboard() {
       <div class="steps-num">
         <div class="step-row"><div class="no">1</div><div><b>企业微信数据源（${srcName}）</b><span>${w.ok ? '已就绪：检测到本机企业微信进程 ✅' : '未就绪：请先打开企业微信桌面端并确认已安装 ' + srcName + '（' + esc(w.text || '') + '）'}</span></div></div>
         <div class="step-row"><div class="no">2</div><div><b>扫描企微群并同步聊天记录</b><span>先点「仅扫描群名」秒级生成客户列表；再点「同步今日聊天记录」拉取今天的群消息（${isWin ? 'Windows 走 wecom-agent，每次调用会重新取密钥较慢' : 'wecom-local 需串行调用，每个群约 2~3 秒'}；已同步且无新消息的群会自动跳过，只有新消息的群才会重新拉取）。</span>
-          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm primary" onclick="startSync('scan')">⟳ 仅扫描群名</button><button class="btn sm" onclick="startSync('today')">⟳ 同步今日聊天记录</button></div></div></div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm primary" onclick="startSync('scan')">⟳ 仅扫描群名</button><button class="btn sm" onclick="startSync('today')">⟳ 同步今日聊天记录</button><button class="btn sm" onclick="startSync('today', true)">⟳ 同步今日并分析</button></div></div></div>
         <div class="step-row"><div class="no">3</div><div><b>配置模型 API 并开始分析</b><span>${m.configured ? '模型已配置：' + esc(m.provider_name + ' · ' + m.model) + ' ✅' : '尚未配置模型：到「数据接入与设置」里填豆包 / DeepSeek / OpenAI / 通义千问的 API Key，或先用「演示模型」体验。'}</span>
           <div style="margin-top:8px"><a class="btn sm" href="#/settings">前往数据接入与设置 →</a></div></div></div>
       </div>
@@ -404,7 +423,7 @@ function vDashboard() {
         ${sd.map((x) => `<div class="lg"><i class="sw" style="background:${colorOf[x.status] || '#CBD5E1'}"></i>${esc(x.status)} <b>${x.n}</b></div>`).join('')}
       </div>
     </div>
-    ${c.analyzed < c.customers ? `<div class="note" style="margin-top:12px">还有 ${c.customers - c.analyzed} 家客户未分析。点右上角「分析 Top 20 活跃客户」先跑一批，或在客户 360 里单客户分析。</div>` : ''}
+    ${c.analyzed < c.customers ? `<div class="note" style="margin-top:12px">还有 ${c.customers - c.analyzed} 家客户未分析。点右上角「分析 Top 20 活跃客户」先跑一批、「分析全部客户」批量跑完，或在客户 360 里单客户分析。</div>` : ''}
   </div>`;
 
   // 需求分类分布
@@ -474,8 +493,10 @@ function vDashboard() {
     <div class="kv"><span>消息 / 客户</span><b>${c.messages} 条 / ${c.customers} 家</b></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       <button class="btn sm" onclick="startSync('today')">⟳ 同步今日</button>
+      <button class="btn sm" onclick="startSync('today', true)">⟳ 同步并分析</button>
       <button class="btn sm" onclick="startSync('7d')">⟳ 同步近 7 天</button>
       <button class="btn sm" onclick="startAnalyze({limit:20})">✦ 分析 Top 20</button>
+      <button class="btn sm" onclick="startAnalyzeAll()">✦ 分析全部</button>
       <a class="btn sm" href="#/settings">模型设置 →</a>
     </div>
   </div>`;
@@ -589,7 +610,8 @@ function vCustomers() {
     <div class="head-actions">
       <button class="btn" onclick="openImportModal()">⇪ 导入实施状态</button>
       <button class="btn" onclick="startSync('scan')">⟳ 重新扫描群名</button>
-      <button class="btn primary" onclick="startSync('today')">⟳ 同步今日聊天记录</button>
+      <button class="btn" onclick="startSync('today')">⟳ 同步今日聊天记录</button>
+      <button class="btn primary" onclick="startSync('today', true)">⟳ 同步今日并分析</button>
     </div>
   </div>
 
@@ -1374,7 +1396,8 @@ function vSettings() {
     </div>
     <div class="head-actions">
       <button class="btn" onclick="startSync('scan')">⟳ 重新扫描企微群</button>
-      <button class="btn primary" onclick="startSync('today')">⟳ 同步今日聊天记录</button>
+      <button class="btn" onclick="startSync('today')">⟳ 同步今日聊天记录</button>
+      <button class="btn primary" onclick="startSync('today', true)">⟳ 同步今日并分析</button>
     </div>
   </div>
 
@@ -1391,8 +1414,10 @@ function vSettings() {
       <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn sm" onclick="refreshStatus().then(()=>render())">⟳ 重新检测</button>
         <button class="btn sm" onclick="startSync('today')">同步今日</button>
+        <button class="btn sm" onclick="startSync('today', true)">同步并分析</button>
         <button class="btn sm" onclick="startSync('7d')">同步近 7 天</button>
         <button class="btn sm" onclick="startSync('scan')">仅扫描群名</button>
+        <button class="btn sm" onclick="startAnalyzeAll()">✦ 分析全部客户</button>
       </div>
       <div class="note" style="margin-top:12px;font-size:11.5px;white-space:pre-wrap">${esc((w.text || '').slice(0, 260))}</div>
     </div>
@@ -1404,7 +1429,7 @@ function vSettings() {
         <div class="step-row"><div class="no">2</div><div>${step2}</div></div>
         <div class="step-row"><div class="no">3</div><div><b>同步企微客户群</b><span>「仅扫描群名」秒级生成客户列表（按群名里的客户 ID 识别公司并合并同 ID 多群）；「同步今日 / 近 7 天」拉取群聊记录，增量同步：已同步且无新消息的群自动跳过。</span></div></div>
         <div class="step-row"><div class="no">4</div><div><b>填自己的模型 API Key</b><span>豆包 / DeepSeek / OpenAI / 通义千问任选其一（或自定义 OpenAI 兼容地址），Key 只存在本机。保存后可「测试连接」。</span></div></div>
-        <div class="step-row"><div class="no">5</div><div><b>开始分析</b><span>工作台点「分析 Top 20 活跃客户」批量分析，或在客户 360 里单客户「立即分析」；分析结果含实施需求 / 产品优化需求 / 竞品信号 / 情绪 / 健康分。</span></div></div>
+        <div class="step-row"><div class="no">5</div><div><b>开始分析</b><span>工作台点「同步今日并分析」一步到位；或单独点「分析 Top 20 活跃客户」/「分析全部客户」批量分析，也可在客户 360 里单客户「立即分析」；分析结果含实施需求 / 产品优化需求 / 竞品信号 / 情绪 / 健康分。</span></div></div>
       </div>
     </div>
   </div>`;

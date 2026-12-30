@@ -1,5 +1,11 @@
 # 版本记录
 
+## v0.9.3 — 2026-12-30
+- **「同步今日并分析」按钮**（工作台 / 客户列表 / 数据接入与设置）：`POST /api/sync` 新增 `analyze: true`，同步完成后自动对「本次拉到新消息的客户」启动 AI 分析任务（`result.analyze_job_id`），前端接着轮询分析进度；无新消息则提示无需重新分析；模型未配置时直接拦截并提示先配 Key
+- **「分析全部客户」按钮**：`POST /api/analyze` 新增 `{all: true}` → `analyze.select_targets(None)`，批量分析所有有聊天记录的客户（当前 97 家，按等级优先 + 最近活跃排序）；点击前弹确认框显示家数
+- `/api/status` 的 counts 新增 `with_messages`（有聊天记录的客户数）；同步结果新增 `customer_ids`（本次有新消息的客户）
+- 若已有分析任务在跑，同步后不会重复启动分析，结果里带提示
+
 ## v0.9.2 — 2026-12-30
 - **增量同步聊天记录（提速）**：wecom-local 每次调用都要重新 attach 企微（约 2.5 秒，且 lldb 独占只能串行），所以改为「只拉有新消息的群」——`sync_conversations()` 扫会话列表拿到每个群的 `last_message_id`，`sync_messages()` 跳过「最新消息 ID 没变、且上次覆盖的时间窗不短于本次」的群
 - `conversation` 表新增 `synced_last_id` / `synced_since`（老库 `db.init()` 自动 `ALTER TABLE` 补列）；拉取成功才写标记，失败的群下次自动重试

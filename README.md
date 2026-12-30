@@ -9,7 +9,7 @@
 
 ---
 
-## 本地运行版（MVP · v0.9.2，可直接使用）
+## 本地运行版（MVP · v0.9.3，可直接使用）
 
 > macOS 走 wecom-local（下文不变）；**Windows 走 wecom-agent，见后面的「Windows 版」章节**。
 
@@ -46,7 +46,7 @@ python3 app/server.py          # 默认 http://127.0.0.1:8765 ，可加端口参
 | 数据同步 | `wecom.py` 封装 wecom-local（全局锁串行，失败重试）；`sync.py` 支持 仅扫描群名 / 今日 / 近 7 天 / 近 30 天 / 全部，消息入库 SQLite（消息、群、成员、去重）；**增量拉取**：`conversation.synced_last_id` / `synced_since` 记录已同步进度，最新消息 ID 没变且时间窗已覆盖的群直接跳过（失败的群不标记、下次自动重试） |
 | AI 分析 | `analyze.py` + `llm.py`：OpenAI 兼容 Chat Completions，多线程并发；一次调用产出 摘要 + 业务画像 + 实施需求 + 产品优化需求 + 竞品信号(L1–L4) + 情绪指数；每条结论带 原话 quote / 发言人 / 时间 / 置信度，并回配到证据消息 `message_id` |
 | 健康分 | 情绪指数 − 需求负荷扣分 − 竞品扣分（L4 −30 / L3 −20 / L2 −10 / L1 −2）− 负面占比扣分 → 健康 / 需关注 / 风险 / 流失预警 |
-| 工作台总览 | KPI、客户健康分布环图、实施/优化需求分类分布、风险客户、最新需求、最近竞品信号、数据源与模型状态、一键同步/分析 |
+| 工作台总览 | KPI、客户健康分布环图、实施/优化需求分类分布、风险客户、最新需求、最近竞品信号、数据源与模型状态、一键同步/分析；「同步今日并分析」= 同步完成后自动对拉到新消息的客户启动 AI 分析，「分析全部客户」= 批量分析所有有聊天记录的客户 |
 | 客户列表 | 602 家客户；搜索客户名称 / ID / 别名；筛选：客户等级 S/A/B/C/未赋级、实施状态（实施中/已验收）、使用板块、业务情况（平台/配送）、健康状态（健康/需关注/风险/流失预警/未分析）；**CSV 导入实施状态**（带模板下载） |
 | 客户 360 | 六个平级页签：概览 / 实施需求 / 产品优化需求 / 竞品 / 情绪 / 会话纪要；头部可直接改客户等级与实施状态；「识别群成员 / KP」拉取群成员并推断老板/财务/供应链/运营/IT 角色 |
 | 客户业务画像 | 平台、配送方式、主营品类、主要站点、使用板块（来自 AI 抽取） |
@@ -86,8 +86,8 @@ app/
 | POST | `/api/customers/<id>/sync` | 同步该客户近 14 天消息 |
 | POST | `/api/customers/<id>/members` | 拉取群成员并识别 KP（`force:true` 强制刷新） |
 | POST | `/api/customers/<id>/analyze` | 单客户立即分析（同步返回） |
-| POST | `/api/sync` | 后台同步 `{scope: scan\|today\|7d\|30d\|all}` → `job_id` |
-| POST | `/api/analyze` | 后台批量分析 `{limit}` 或 `{ids:[...]}` → `job_id` |
+| POST | `/api/sync` | 后台同步 `{scope: scan\|today\|7d\|30d\|all, analyze?: true}` → `job_id`；带 `analyze` 且同步拉到新消息时，自动再起一个分析任务（`result.analyze_job_id`） |
+| POST | `/api/analyze` | 后台批量分析 `{limit}`、`{all: true}`（所有有聊天记录的客户）或 `{ids:[...]}` → `job_id` |
 | GET | `/api/jobs/<id>` | 任务进度 |
 | GET/POST | `/api/settings` | 读/存模型配置（Key 只回显掩码）；Windows 下额外读写 `wecom_agent_dir` / `wecom_data_dir` |
 | POST | `/api/settings/test` | 测试模型连接 |
