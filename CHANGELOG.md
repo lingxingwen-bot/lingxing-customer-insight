@@ -1,5 +1,17 @@
 # 版本记录
 
+## v0.11.0 — 2026-12-30（macOS + Windows 双端）
+- **同步时长可自定义 / 支持全部历史聊天记录（双端共用）**：
+  - 后端 `/api/sync` 支持 `scope: all | <N>d | days:<N>`，也兼容 `{scope:"custom", days:N}`；自定义天数校验 1~36500（超出返回 400）；`sync.scope_since()` 统一换算时间窗（今日 0 点 / all=0 / 近 N 天）
+  - **解除每群最多 5 页的限制**：`sync.fetch_messages()` 默认不设页数上限（`all` 或长时段时逐群一直翻页到超时间窗 / 最早一条），保留 2000 页安全帽 + 数据源忽略 offset 时的无进展保护
+  - `_save_messages()` 改 `db.exmany()` 批量入库（`executemany` + 单次提交），全量历史写入更快
+  - 同步结果/进度文案带范围标签（如 `【近 30 天】`、`【全部历史】`），`sync_log.kind` 记录实际 scope；同步并分析对任意非 scan 范围生效
+  - 前端新增 **「⏱ 自定义拉取范围」弹窗**：预设 今日 / 近 7 天 / 近 30 天 / 近 90 天 / 全部历史 / 自定义天数（输入框），带「同步后自动分析有新增消息的客户」勾选与说明；入口加在工作台头部、首次使用引导、数据源卡片、客户列表头部、设置页头部与同步卡片
+- **Windows 增量同步修复**：`wecom_win.conversations()` 之前把 `last_message_id` 恒置为 `None`，导致 Windows 每次同步都会重拉所有群、增量失效；现改用会话 `last_timestamp`（秒）作为增量标记，与 macOS 的 `last_message_id` 等价（两端共用 `_uptodate` 逻辑，macOS 行为不变）
+- **AI 分析候选消息 120 → 400 条**（`analyze_one`）：prompt 仍受 `build_prompt` 字符预算约束，不增加 token 消耗，消息条数多但单条短的群时间跨度覆盖更完整
+- 版本号：`APP_VERSION` / macOS `Info.plist` → 0.11.0（启动器二进制无逻辑改动，无需重编 .app / .exe）
+- 实测：macOS 临时库模拟 350 条/350 天消息，`days:30` 只入库时间窗内 31 条、`all` 翻 4 页拿全 350 条、再次 `all` 增量跳过、数据源忽略 offset 时不死循环、`/api/sync` 自定义天数越界返回 400；Windows 测试机（Python 3.13）编译检查 + `wecom_win.conversations()` 毫秒时间戳归一为增量标记 + 同一套同步范围测试全部通过
+
 ## v0.10.0 — 2026-12-30（macOS + Windows 双端）
 - **桌面启动程序（双端，双击即用，不用终端 / 不用输网址）**：
   - macOS：仓库根目录 `客户洞察分析系统.app`（App Bundle + 应用图标，`LSUIElement` 不占 Dock）；双击后探测 `/api/health` → 没运行就 `nohup` 后台启动 `app/server.py`（日志 `app/data/launcher.log`）→ 用 Chrome / Edge 的 `--app` 应用窗口模式打开（没有就退回默认浏览器）；找不到 Python / 端口被占用会弹中文对话框；源码在 `launcher/mac/`，`build.sh` 可重建

@@ -227,7 +227,9 @@ def analyze_one(cid, settings):
     if not cust:
         return {"id": cid, "status": "skipped", "reason": "客户不存在"}
     convs = db.q("SELECT conversation_id, name FROM conversation WHERE customer_id=?", (cid,))
-    msgs = db.q("SELECT * FROM message WHERE customer_id=? ORDER BY send_time DESC LIMIT 120", (cid,))
+    # 候选扩到 400 条（prompt 仍受 build_prompt 的字符预算约束，不会多耗 token）；
+    # 这样消息条数多但单条短的群能把时间跨度覆盖得更完整。
+    msgs = db.q("SELECT * FROM message WHERE customer_id=? ORDER BY send_time DESC LIMIT 400", (cid,))
     msgs = list(reversed(msgs))
     if not msgs:
         return {"id": cid, "status": "skipped", "reason": "暂无消息，请先同步"}

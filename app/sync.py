@@ -64,7 +64,7 @@ def sync_conversations():
 
 
 def _save_messages(customer_id, conv_id, msgs):
-    n = 0
+    rows = []
     latest = 0
     for m in msgs:
         mid = m.get("message_id")
@@ -74,28 +74,40 @@ def _save_messages(customer_id, conv_id, msgs):
         latest = max(latest, st)
         text = m.get("display_text") or m.get("text") or m.get("summary_content") or ""
         sender = m.get("sender_display") or m.get("normal_user_name") or m.get("sender_name") or m.get("name") or "未知"
-        db.ex(
+        rows.append((mid, conv_id, customer_id, sender, m.get("sender_id"), st, text, m.get("content_type") or 1, 1 if m.get("is_revoke") else 0))
+    n = len(rows)
+    if rows:
+        db.exmany(
             """INSERT INTO message(message_id, conversation_id, customer_id, sender, sender_id, send_time, text, content_type, is_revoke)
                VALUES(?,?,?,?,?,?,?,?,?)
                ON CONFLICT(message_id) DO UPDATE SET text=excluded.text, is_revoke=excluded.is_revoke""",
-            (mid, conv_id, customer_id, sender, m.get("sender_id"), st, text, m.get("content_type") or 1, 1 if m.get("is_revoke") else 0),
+            rows,
         )
-        n += 1
     if latest:
         db.ex("UPDATE conversation SET last_message_time=MAX(COALESCE(last_message_time,0), ?) WHERE conversation_id=?", (latest, conv_id))
     return n
 
 
-def fetch_messages(conv_id, since, max_pages=5):
-    """拉取单个群 since 之后的消息（按时间倒序翻页，遇旧消息即停）。"""
+def fetch_messages(conv_id, since, max_pages=None):
+    """拉取单个群 since 之后的消息（按时间倒序翻页，遇旧消息即停）。
+
+    max_pages=None 表示不设页数上限：一直翻到超出时间窗 / 没有更早消息为止
+    （拉「全部历史」或自定义长时段时要用到）；仍保留 2000 页安全帽 + 翻页无进展保护。
+    """
     page = getattr(wecom, "PAGE_SIZE", 100)
+    cap = (max_pages or 2000) * page
     batch = []
     offset = 0
-    while offset < max_pages * page:
+    prev_first_id = None
+    while offset < cap:
         d = wecom.history(conv_id, limit=page, offset=offset)
         msgs = d.get("messages") or []
         if not msgs:
             break
+        first_id = msgs[0].get("message_id")
+        if offset > 0 and first_id is not None and first_id == prev_first_id:
+            break                       # 数据源忽略 offset，返回同一页 → 防止死循环
+        prev_first_id = first_id
         hit_old = False
         for m in msgs:
             if int(m.get("send_time") or 0) >= since:
@@ -119,22 +131,58 @@ def _uptodate(synced_last_id, last_message_id, synced_since, since):
     return True
 
 
+def scope_since(scope):
+    """sync scope → since 时间戳。
+
+    scope: today（今日 0 点起）| all（全部历史，since=0）| "<N>d"（近 N 天，如 7d/30d/90d/365d）
+    | "days:<N>"（自定义近 N 天，前端自定义时长用这个）。
+    """
+    now = db.now()
+    s = (scope or "today").strip().lower()
+    if s == "today":
+        return _today_start()
+    if s in ("all", "history", "full"):
+        return 0
+    if s.startswith("days:"):
+        s = s[5:]
+    elif s.endswith("d"):
+        s = s[:-1]
+    else:
+        return now - 7 * 86400
+    try:
+        n = int(s)
+    except Exception:
+        return now - 7 * 86400
+    n = max(1, min(n, 36500))           # 1 天 ~ 100 年
+    return now - n * 86400
+
+
+def scope_label(scope):
+    """给进度/结果文案用的范围名称。"""
+    s = (scope or "today").strip().lower()
+    if s == "scan":
+        return "仅扫描群名"
+    if s == "today":
+        return "今日"
+    if s in ("all", "history", "full"):
+        return "全部历史"
+    if s.startswith("days:"):
+        return "近 %s 天" % s[5:]
+    if s.endswith("d") and s[:-1].isdigit():
+        return "近 %s 天" % s[:-1]
+    return s
+
+
 def sync_messages(scope="today", job_id=None):
-    """按时间窗拉消息。scope: today | 7d | 30d | all
+    """按时间窗拉消息。scope: today | all | <N>d | days:<N>
 
     增量：wecom-local 每次调用都要重新 attach 企微（约 2.5s，且只能串行），所以对
     「群最新消息 ID 自上次同步以来没变、且上次覆盖的时间窗不短于本次」的群直接跳过，
     只拉有新消息的群。首次升级后 synced_last_id 为空，会完整走一遍，之后就是增量的。
+    拉「全部历史」时每群会一直翻页到最早一条消息（fetch_messages 不设页数上限）。
     """
+    since = scope_since(scope)
     now = db.now()
-    if scope == "today":
-        since = _today_start()
-    elif scope == "7d":
-        since = now - 7 * 86400
-    elif scope == "30d":
-        since = now - 30 * 86400
-    else:
-        since = 0
 
     rows = db.q(
         """SELECT c.conversation_id, c.customer_id, c.name, c.last_message_id,
@@ -219,16 +267,16 @@ def run_sync_job(jid, scope="today", analyze_after=False):
             jobs.update(jid, done=conv_stat["matched"], total=max(1, conv_stat["matched"]))
             jobs.finish(jid, "done", result={**conv_stat, "detail": detail})
             return
-        jobs.update(jid, detail="会话扫描完成，开始拉取消息…", done=0)
+        jobs.update(jid, detail="会话扫描完成，开始拉取消息（%s）…" % scope_label(scope), done=0)
         msg_stat = sync_messages(scope, jid)
         dur = db.now() - started
         skip_txt = (" · 跳过 %d 个无新消息群" % msg_stat["skipped"]) if msg_stat.get("skipped") else ""
-        detail = "扫描 %d 会话 · 命中 %d 个领星群 · 客户 %d 家 · 新增消息 %d 条%s · 耗时 %ds" % (
-            conv_stat["scanned"], conv_stat["matched"],
+        detail = "【%s】扫描 %d 会话 · 命中 %d 个领星群 · 客户 %d 家 · 新增消息 %d 条%s · 耗时 %ds" % (
+            scope_label(scope), conv_stat["scanned"], conv_stat["matched"],
             db.q1("SELECT COUNT(*) c FROM customer")["c"], msg_stat["saved"], skip_txt, dur,
         )
         db.ex("INSERT INTO sync_log(kind,started_at,finished_at,status,detail) VALUES(?,?,?,?,?)", (scope, started, db.now(), "done", detail))
-        res = {**conv_stat, **msg_stat, "detail": detail}
+        res = {**conv_stat, **msg_stat, "detail": detail, "scope_label": scope_label(scope)}
         analyze_ids = (msg_stat.get("customer_ids") or []) if (analyze_after and scope != "scan") else []
         if analyze_after and not analyze_ids:
             res["analyze_note"] = "本次没有新消息，无需重新分析"

@@ -214,12 +214,15 @@ def conversations():
     for c in items:
         cid = str(c.get("id") or "")
         # wecom-agent 的 Windows 会话 ID：单聊是 S:<uid>_<uid>，其余按群聊处理
+        last_ts = _ts(c.get("last_timestamp"))
         res.append({
             "conversation_id": cid,
             "conversation_name": c.get("name") or "",
             "conversation_type": 1 if cid.startswith("S:") else 2,
-            "last_message_id": None,
-            "modify_time": _ts(c.get("last_timestamp")),
+            # wecom-agent 的会话列表不给消息 ID，用「最后一条消息时间戳」当增量标记：
+            # 时间戳没变 = 群里没有新消息，sync._uptodate 可跳过（与 macOS 侧的 last_message_id 等价）。
+            "last_message_id": last_ts or None,
+            "modify_time": last_ts,
             "create_time": None,
         })
     return res

@@ -30,7 +30,7 @@ import wecom  # noqa: E402
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TZ = datetime.timezone(datetime.timedelta(hours=8))
 APP_NAME = "customer-insight"
-APP_VERSION = "0.10.0"
+APP_VERSION = "0.11.0"
 
 _DOCTOR_CACHE = {"at": 0, "val": None}
 _DOCTOR_LOCK = threading.Lock()
@@ -697,8 +697,29 @@ class Handler(BaseHTTPRequestHandler):
 
             # ------- 同步 / 批量分析 / 设置
             if method == "POST" and path == "/api/sync":
-                scope = (body.get("scope") or "today").strip()
-                if scope not in ("scan", "today", "7d", "30d", "all"):
+                scope = str(body.get("scope") or "today").strip().lower()
+                if scope == "custom":
+                    # 也兼容 {scope:"custom", days:N} 的写法
+                    try:
+                        n = int(body.get("days"))
+                    except Exception:
+                        return self._send_json({"error": "自定义同步天数需要是 1~36500 的正整数"}, 400)
+                    scope = "days:%d" % n
+                if scope in ("all", "history", "full"):
+                    scope = "all"
+                elif scope == "scan" or scope == "today":
+                    pass
+                elif re.fullmatch(r"days:\d{1,5}", scope):
+                    n = int(scope.split(":", 1)[1])
+                    if n < 1 or n > 36500:
+                        return self._send_json({"error": "自定义同步天数需要是 1~36500 的正整数"}, 400)
+                    scope = "days:%d" % n
+                elif re.fullmatch(r"\d{1,5}d", scope):
+                    n = int(scope[:-1])
+                    if n < 1 or n > 36500:
+                        return self._send_json({"error": "同步天数需要是 1~36500 的正整数"}, 400)
+                    scope = "%dd" % n
+                else:
                     scope = "today"
                 analyze_after = bool(body.get("analyze")) and scope != "scan"
                 if analyze_after and not model_status().get("configured"):

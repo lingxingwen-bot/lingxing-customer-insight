@@ -184,6 +184,14 @@ def ex(sql, params=()):
     return cur
 
 
+def exmany(sql, seq):
+    """批量写入（executemany）并提交一次：全量历史消息入库时提速用。"""
+    c = conn()
+    cur = c.executemany(sql, seq)
+    c.commit()
+    return cur
+
+
 def jdump(v):
     try:
         return json.dumps(v, ensure_ascii=False)

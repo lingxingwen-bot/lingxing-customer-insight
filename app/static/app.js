@@ -330,12 +330,93 @@ function startPolling(jobId, kind) {
   tick();
 }
 
-async function startSync(scope, analyzeAfter) {
+async function startSync(scope, analyzeAfter, days) {
   try {
-    const r = await api('/api/sync', { method: 'POST', body: { scope: scope || 'today', analyze: !!analyzeAfter } });
+    const body = { scope: scope || 'today', analyze: !!analyzeAfter };
+    if (days) body.days = days;
+    const r = await api('/api/sync', { method: 'POST', body });
     if (r.running) { toast('已有同步任务在进行中，继续显示进度'); }
     startPolling(r.job_id, 'sync');
   } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------------- 同步范围弹窗：今日 / 近 7 天 / 近 30 天 / 近 90 天 / 全部历史 / 自定义天数 ---------------- */
+const SYNC_PRESETS = [['today', '今日'], ['7d', '近 7 天'], ['30d', '近 30 天'], ['90d', '近 90 天'], ['all', '全部历史'], ['custom', '自定义天数']];
+let SYNC_SEL = { open: false, scope: 'custom', days: '30', analyze: true, msg: '' };
+
+function syncRangeLabel(scope, days) {
+  if (scope === 'today') return '今日 00:00 至今';
+  if (scope === 'all') return '全部历史聊天记录（不限时间，逐群翻到最早一条）';
+  if (scope === 'custom') {
+    const n = parseInt(days, 10);
+    if (!(n >= 1 && n <= 36500)) return '请输入 1 ~ 36500 之间的天数';
+    const approx = n >= 365 ? `约 ${(n / 365).toFixed(n % 365 ? 1 : 0)} 年` : `约 ${(n / 30).toFixed(n % 30 ? 1 : 0)} 个月`;
+    return `近 ${n} 天（${approx}）`;
+  }
+  const n = parseInt(scope, 10);
+  return isNaN(n) ? scope : `近 ${n} 天`;
+}
+function syncTip(scope) {
+  if (scope === 'all') return '会逐群<b>翻页拉取每个群的全部历史聊天记录</b>（不再受页数 / 7 天上限限制）。群多、消息多时耗时较长，进度条在页面顶部实时显示，期间可继续使用其它页面。';
+  if (scope === 'custom') return '按<b>自定义天数</b>拉取，例如填 60 即拉取近 60 天；已同步且无新消息的群会自动跳过（增量同步）。';
+  return '只拉取所选时间窗内的消息；<b>已同步且无新消息的群会自动跳过</b>（增量同步），只有新消息的群才会逐页拉取。';
+}
+function syncModalHtml() {
+  const s = SYNC_SEL;
+  return `<div class="modal-mask" onclick="if(event.target===this) closeSyncModal()">
+    <div class="modal" style="width:600px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <span class="badge indigo">同步范围</span>
+        <span style="font-size:11.5px;color:var(--ink3)">今日 / 近 7 天 / 近 30 天 / 近 90 天 / 全部历史 / 自定义天数</span>
+      </div>
+      <h3>选择拉取时长</h3>
+      <p>选择要从企业微信拉取多长时间的客户群聊天记录。勾选「自动分析」后，同步完成会对有新消息的客户自动跑一遍 AI 分析。</p>
+      <div class="chips" style="margin:12px 0 6px">
+        ${SYNC_PRESETS.map(([v, l]) => `<span class="chip fchip ${s.scope === v ? 'on' : ''}" onclick="setSyncScope('${v}')">${l}</span>`).join('')}
+      </div>
+      ${s.scope === 'custom' ? `<div style="display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-size:13px;flex-wrap:wrap">
+        <span>拉取近</span>
+        <input class="inp" id="syncDaysInput" style="width:110px" type="number" min="1" max="36500" step="1" value="${esc(s.days)}" oninput="setSyncDays(this.value)">
+        <span>天的聊天记录</span>
+        <span style="font-size:11.5px;color:var(--ink3)">1 ~ 36500 天（填 3650 ≈ 10 年，基本等同全部历史）</span>
+      </div>` : ''}
+      <div class="modal-kv" style="margin-top:10px">
+        <div class="kv"><span>本次范围</span><b id="syncRangeText">${esc(syncRangeLabel(s.scope, s.days))}</b></div>
+        <div class="kv"><span>同步后</span><b><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="syncAnalyzeChk" ${s.analyze ? 'checked' : ''} onchange="setSyncAnalyze(this.checked)">自动分析有新增消息的客户</label></b></div>
+      </div>
+      <div class="note" style="margin-top:10px;font-size:12px;line-height:1.7">${syncTip(s.scope)}</div>
+      ${s.msg ? `<div class="note" style="margin-top:8px;color:#C4320A">${esc(s.msg)}</div>` : ''}
+      <div class="modal-actions">
+        <button class="btn" onclick="closeSyncModal()">取消</button>
+        <button class="btn primary" id="syncGoBtn" onclick="startSyncFromModal()">${s.analyze ? '开始同步并分析' : '开始同步'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+function refreshSyncModal() { const m = $('#modalRoot'); if (m) m.innerHTML = SYNC_SEL.open ? syncModalHtml() : ''; }
+function openSyncModal(preset) { SYNC_SEL = { open: true, scope: preset || 'custom', days: '30', analyze: true, msg: '' }; refreshSyncModal(); }
+function closeSyncModal() { SYNC_SEL.open = false; refreshSyncModal(); }
+function setSyncScope(v) { SYNC_SEL.scope = v; SYNC_SEL.msg = ''; refreshSyncModal(); }
+function setSyncDays(v) {
+  SYNC_SEL.days = String(v || '').replace(/[^\d]/g, '');
+  SYNC_SEL.msg = '';
+  const el = $('#syncRangeText'); if (el) el.textContent = syncRangeLabel('custom', SYNC_SEL.days);
+}
+function setSyncAnalyze(checked) {
+  SYNC_SEL.analyze = !!checked;
+  const b = $('#syncGoBtn'); if (b) b.textContent = SYNC_SEL.analyze ? '开始同步并分析' : '开始同步';
+}
+function startSyncFromModal() {
+  const s = SYNC_SEL;
+  let scope = s.scope, days = 0;
+  if (scope === 'custom') {
+    days = parseInt(s.days, 10);
+    if (!(days >= 1 && days <= 36500)) { SYNC_SEL.msg = '请输入 1 ~ 36500 之间的正整数天数'; refreshSyncModal(); return; }
+    scope = 'days:' + days;
+  }
+  const analyze = !!s.analyze;
+  closeSyncModal();
+  startSync(scope, analyze, days);
 }
 async function startAnalyze(opts) {
   try {
@@ -386,9 +467,9 @@ function vDashboard() {
     </div>
     <div class="head-actions">
       <button class="btn" onclick="startSync('scan')">⟳ 仅扫描群名</button>
-      <button class="btn" onclick="startSync('7d')">⟳ 同步近 7 天</button>
       <button class="btn" onclick="startSync('today')">⟳ 同步今日聊天记录</button>
       <button class="btn primary" onclick="startSync('today', true)">⟳ 同步今日并分析</button>
+      <button class="btn" onclick="openSyncModal('custom')">⏱ 自定义拉取范围</button>
       <button class="btn soft" onclick="startAnalyze({limit:20})">✦ 分析 Top 20 活跃客户</button>
       <button class="btn soft" onclick="startAnalyzeAll()">✦ 分析全部客户</button>
     </div>
@@ -402,8 +483,8 @@ function vDashboard() {
       <p class="sub" style="margin:0 0 18px;color:var(--ink2);font-size:13px">系统会自动扫描你企业微信里的「领星」客户群，按群名里的客户 ID 识别公司名称并合并同一客户的多个群（财务群 / 供应链群等），无需手工建客户。</p>
       <div class="steps-num">
         <div class="step-row"><div class="no">1</div><div><b>企业微信数据源（${srcName}）</b><span>${w.ok ? '已就绪：检测到本机企业微信进程 ✅' : '未就绪：请先打开企业微信桌面端并确认已安装 ' + srcName + '（' + esc(w.text || '') + '）'}</span></div></div>
-        <div class="step-row"><div class="no">2</div><div><b>扫描企微群并同步聊天记录</b><span>先点「仅扫描群名」秒级生成客户列表；再点「同步今日聊天记录」拉取今天的群消息（${isWin ? 'Windows 走 wecom-agent，每次调用会重新取密钥较慢' : 'wecom-local 需串行调用，每个群约 2~3 秒'}；已同步且无新消息的群会自动跳过，只有新消息的群才会重新拉取）。</span>
-          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm primary" onclick="startSync('scan')">⟳ 仅扫描群名</button><button class="btn sm" onclick="startSync('today')">⟳ 同步今日聊天记录</button><button class="btn sm" onclick="startSync('today', true)">⟳ 同步今日并分析</button></div></div></div>
+        <div class="step-row"><div class="no">2</div><div><b>扫描企微群并同步聊天记录</b><span>先点「仅扫描群名」秒级生成客户列表；再按需拉取群消息——支持今日 / 近 7 天 / 近 30 天 / 近 90 天 / <b>全部历史</b> / <b>自定义天数</b>（${isWin ? 'Windows 走 wecom-agent，每次调用会重新取密钥较慢' : 'wecom-local 需串行调用，每个群约 2~3 秒'}；已同步且无新消息的群会自动跳过，只有新消息的群才会重新拉取）。</span>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm primary" onclick="startSync('scan')">⟳ 仅扫描群名</button><button class="btn sm" onclick="startSync('today')">⟳ 同步今日聊天记录</button><button class="btn sm" onclick="startSync('today', true)">⟳ 同步今日并分析</button><button class="btn sm" onclick="openSyncModal('custom')">⏱ 自定义拉取范围</button></div></div></div>
         <div class="step-row"><div class="no">3</div><div><b>配置模型 API 并开始分析</b><span>${m.configured ? '模型已配置：' + esc(m.provider_name + ' · ' + m.model) + ' ✅' : '尚未配置模型：到「数据接入与设置」里填豆包 / DeepSeek / OpenAI / 通义千问的 API Key，或先用「演示模型」体验。'}</span>
           <div style="margin-top:8px"><a class="btn sm" href="#/settings">前往数据接入与设置 →</a></div></div></div>
       </div>
@@ -502,6 +583,7 @@ function vDashboard() {
       <button class="btn sm" onclick="startSync('today')">⟳ 同步今日</button>
       <button class="btn sm" onclick="startSync('today', true)">⟳ 同步并分析</button>
       <button class="btn sm" onclick="startSync('7d')">⟳ 同步近 7 天</button>
+      <button class="btn sm" onclick="openSyncModal('custom')">⏱ 自定义范围</button>
       <button class="btn sm" onclick="startAnalyze({limit:20})">✦ 分析 Top 20</button>
       <button class="btn sm" onclick="startAnalyzeAll()">✦ 分析全部</button>
       <a class="btn sm" href="#/settings">模型设置 →</a>
@@ -634,6 +716,7 @@ function vCustomers() {
       <button class="btn" onclick="startSync('scan')">⟳ 重新扫描群名</button>
       <button class="btn" onclick="startSync('today')">⟳ 同步今日聊天记录</button>
       <button class="btn primary" onclick="startSync('today', true)">⟳ 同步今日并分析</button>
+      <button class="btn" onclick="openSyncModal('custom')">⏱ 自定义拉取范围</button>
     </div>
   </div>
 
@@ -1437,6 +1520,7 @@ function vSettings() {
       <button class="btn" onclick="startSync('scan')">⟳ 重新扫描企微群</button>
       <button class="btn" onclick="startSync('today')">⟳ 同步今日聊天记录</button>
       <button class="btn primary" onclick="startSync('today', true)">⟳ 同步今日并分析</button>
+      <button class="btn" onclick="openSyncModal('custom')">⏱ 自定义拉取范围</button>
     </div>
   </div>
 
@@ -1455,6 +1539,7 @@ function vSettings() {
         <button class="btn sm" onclick="startSync('today')">同步今日</button>
         <button class="btn sm" onclick="startSync('today', true)">同步并分析</button>
         <button class="btn sm" onclick="startSync('7d')">同步近 7 天</button>
+        <button class="btn sm" onclick="openSyncModal('custom')">⏱ 自定义范围 / 全部历史</button>
         <button class="btn sm" onclick="startSync('scan')">仅扫描群名</button>
         <button class="btn sm" onclick="startAnalyzeAll()">✦ 分析全部客户</button>
       </div>
@@ -1466,7 +1551,7 @@ function vSettings() {
       <div class="steps-num">
         <div class="step-row"><div class="no">1</div><div>${step1}</div></div>
         <div class="step-row"><div class="no">2</div><div>${step2}</div></div>
-        <div class="step-row"><div class="no">3</div><div><b>同步企微客户群</b><span>「仅扫描群名」秒级生成客户列表（按群名里的客户 ID 识别公司并合并同 ID 多群）；「同步今日 / 近 7 天」拉取群聊记录，增量同步：已同步且无新消息的群自动跳过。</span></div></div>
+        <div class="step-row"><div class="no">3</div><div><b>同步企微客户群</b><span>「仅扫描群名」秒级生成客户列表（按群名里的客户 ID 识别公司并合并同 ID 多群）；「自定义拉取范围」可选 今日 / 近 7 天 / 近 30 天 / 近 90 天 / <b>全部历史</b> / <b>自定义天数</b>，并能勾选「同步并分析」；增量同步：已同步且无新消息的群自动跳过。</span></div></div>
         <div class="step-row"><div class="no">4</div><div><b>填自己的模型 API Key</b><span>豆包 / DeepSeek / OpenAI / 通义千问任选其一（或自定义 OpenAI 兼容地址），Key 只存在本机。保存后可「测试连接」。</span></div></div>
         <div class="step-row"><div class="no">5</div><div><b>开始分析</b><span>工作台点「同步今日并分析」一步到位；或单独点「分析 Top 20 活跃客户」/「分析全部客户」批量分析，也可在客户 360 里单客户「立即分析」；分析结果含实施需求 / 产品优化需求 / 竞品信号 / 情绪 / 健康分。</span></div></div>
       </div>
