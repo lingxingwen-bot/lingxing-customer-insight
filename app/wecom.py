@@ -8,11 +8,13 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 
 WECOM_BIN = os.environ.get("WECOM_BIN") or shutil.which("wecom-local") or os.path.expanduser("~/.local/bin/wecom-local")
 _LOCK = threading.Lock()
+PAGE_SIZE = 100           # 单次拉取条数（Windows 的 wecom-agent 会覆盖成更大的值）
 
 
 class WecomError(RuntimeError):
@@ -66,3 +68,37 @@ def history(conversation_id, limit=100, offset=0):
 
 def members(conversation_id):
     return _run(["members", conversation_id])
+
+
+def binary_label():
+    """数据源可执行入口（给界面展示）。"""
+    return WECOM_BIN
+
+
+def resolved():
+    """数据源路径解析结果（仅 Windows 数据源使用，macOS 返回空）。"""
+    return {}
+
+
+def test_connection():
+    """设置页「检测数据源」：macOS 走 wecom-local doctor。"""
+    d = doctor()
+    return {"ok": bool(d.get("ok")), "text": d.get("text", "")}
+
+
+# ---------------------------------------------------------------- Windows 分支
+# Windows 上用 wecom-agent 的 Windows 本地读取（app/wecom_win.py）；
+# macOS 不走这里，上面 wecom-local 的封装保持原样。
+if sys.platform == "win32":
+    import wecom_win as _win
+
+    WecomError = _win.WecomError
+    available = _win.available
+    doctor = _win.doctor
+    conversations = _win.conversations
+    history = _win.history
+    members = _win.members
+    binary_label = _win.binary_label
+    resolved = _win.resolved
+    test_connection = _win.test_connection
+    PAGE_SIZE = _win.PAGE_SIZE

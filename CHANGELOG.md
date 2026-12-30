@@ -1,5 +1,13 @@
 # 版本记录
 
+## v0.9.1 — 2026-12-30
+- **Windows 版数据源（新增，macOS 不变）**：Windows 上 `wecom-local` 不可用，改用 [wecom-agent](https://github.com/freanocank/wecom-agent) 的 Windows 本地读取（`decrypt/windows/run.ps1`）；`wecom.py` 按 `sys.platform == "win32"` 自动切到新模块 `app/wecom_win.py`，macOS 的 wecom-local 封装保持原样
+- `app/wecom_win.py`：调 PowerShell（`app/win/run_wecom.ps1`，固定 UTF-8 输出）→ wecom-agent `conversations / chat / members --json`，映射为原数据结构；`S:` 开头会话按单聊过滤，其余按群聊；`send_time` 毫秒自动归一为秒；`PAGE_SIZE=500` 减少翻页（每次调用都要重新取密钥）；`run_wecom.ps1` 只保留 ASCII 字符（Windows PowerShell 5.1 会把无 BOM 的 .ps1 按 ANSI 读，中文注释会破坏解析）
+- 设置页新增「Windows 数据源 · wecom-agent」卡片（仅 Windows 显示）：填 wecom-agent 目录 / 企业微信数据目录（WECOM_DATA_DIR），支持自动识别 `文档\WXWork\*\Data`，带「检测数据源」按钮（`POST /api/settings/test-wecom`）与状态提示
+- `db.py` 设置项新增 `wecom_agent_dir` / `wecom_data_dir`；`/api/status`、`/api/settings` 增加 `platform`
+- 工作台与设置页文案按平台切换 wecom-local / wecom-agent；新增 `start.bat`（Windows 一键启动，UTF-8 控制台）
+- README 新增「Windows 版」章节（环境要求、启动与首次配置、与 macOS 的差异、注意事项）
+
 ## v0.9.0 — 2026-12-30
 - **本地可运行版 MVP（app/）**：Python 标准库后端 + 原生 JS 前端，`python3 app/server.py` 一条命令启动（默认 127.0.0.1:8765）
 - 数据层：SQLite（客户 / 群 / 消息 / 成员 / 需求 / 竞品信号 / 情绪 / 同步日志）+ 本机 settings.json（API Key 权限 600）

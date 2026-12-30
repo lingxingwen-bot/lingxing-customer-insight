@@ -185,6 +185,7 @@ const S = {
   settings: null,
   setDraft: null,
   testResult: null,
+  wecomTest: null,
   jobTimer: null,
 };
 
@@ -350,6 +351,8 @@ function vDashboard() {
   const d = S.dash;
   if (!d) return '';
   const c = d.counts, w = d.wecom || {}, m = d.model || {};
+  const isWin = !!(S.status && S.status.platform === 'win32');
+  const srcName = isWin ? 'wecom-agent' : 'wecom-local';
   const head = `
   <div class="page-head">
     <div>
@@ -372,8 +375,8 @@ function vDashboard() {
       <h2 style="margin:4px 0 10px;font-size:20px;letter-spacing:-.01em">把本机企微里的客户群，变成你的客户洞察工作台</h2>
       <p class="sub" style="margin:0 0 18px;color:var(--ink2);font-size:13px">系统会自动扫描你企业微信里的「领星」客户群，按群名里的客户 ID 识别公司名称并合并同一客户的多个群（财务群 / 供应链群等），无需手工建客户。</p>
       <div class="steps-num">
-        <div class="step-row"><div class="no">1</div><div><b>企业微信数据源（wecom-local）</b><span>${w.ok ? '已就绪：检测到本机企业微信进程 ✅' : '未就绪：请先打开企业微信桌面端并确认已安装 wecom-local（' + esc(w.text || '') + '）'}</span></div></div>
-        <div class="step-row"><div class="no">2</div><div><b>扫描企微群并同步聊天记录</b><span>先点「仅扫描群名」秒级生成客户列表；再点「同步今日聊天记录」拉取今天的群消息（wecom-local 需串行调用，约 1~2 分钟）。</span>
+        <div class="step-row"><div class="no">1</div><div><b>企业微信数据源（${srcName}）</b><span>${w.ok ? '已就绪：检测到本机企业微信进程 ✅' : '未就绪：请先打开企业微信桌面端并确认已安装 ' + srcName + '（' + esc(w.text || '') + '）'}</span></div></div>
+        <div class="step-row"><div class="no">2</div><div><b>扫描企微群并同步聊天记录</b><span>先点「仅扫描群名」秒级生成客户列表；再点「同步今日聊天记录」拉取今天的群消息（${isWin ? 'Windows 走 wecom-agent，每次调用会重新取密钥，比 macOS 慢一些' : 'wecom-local 需串行调用，约 1~2 分钟'}）。</span>
           <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm primary" onclick="startSync('scan')">⟳ 仅扫描群名</button><button class="btn sm" onclick="startSync('today')">⟳ 同步今日聊天记录</button></div></div></div>
         <div class="step-row"><div class="no">3</div><div><b>配置模型 API 并开始分析</b><span>${m.configured ? '模型已配置：' + esc(m.provider_name + ' · ' + m.model) + ' ✅' : '尚未配置模型：到「数据接入与设置」里填豆包 / DeepSeek / OpenAI / 通义千问的 API Key，或先用「演示模型」体验。'}</span>
           <div style="margin-top:8px"><a class="btn sm" href="#/settings">前往数据接入与设置 →</a></div></div></div>
@@ -464,7 +467,7 @@ function vDashboard() {
   const ls = d.last_sync;
   const syncCard = `<div class="card c6">
     <div class="card-h"><h3>数据源与模型</h3><span class="cap">本地运行</span></div>
-    <div class="kv"><span>企微数据源（wecom-local）</span><b>${w.ok ? '<span class="badge green">已连接</span>' : '<span class="badge amber">未就绪</span>'}</b></div>
+    <div class="kv"><span>企微数据源（${srcName}）</span><b>${w.ok ? '<span class="badge green">已连接</span>' : '<span class="badge amber">未就绪</span>'}</b></div>
     <div class="kv"><span>上次同步</span><b>${ls ? esc(fmtTime(ls.finished_at || ls.started_at)) + ' · ' + (ls.status === 'done' ? '成功' : '失败') : '尚未同步'}</b></div>
     ${ls ? `<div class="note" style="margin:10px 0 4px">${esc(ls.detail || '')}</div>` : ''}
     <div class="kv"><span>分析模型</span><b>${m.configured ? esc(m.provider_name + ' · ' + m.model) : '<span class="badge amber">未配置</span>'}</b></div>
@@ -1197,8 +1200,10 @@ async function loadSettings() {
   S.setDraft = {
     provider: S.settings.provider, base_url: S.settings.base_url || '', model: S.settings.model || '',
     api_key: '', temperature: S.settings.temperature, max_workers: S.settings.max_workers, sync_workers: S.settings.sync_workers,
+    wecom_agent_dir: S.settings.wecom_agent_dir || '', wecom_data_dir: S.settings.wecom_data_dir || '',
   };
   S.testResult = null;
+  S.wecomTest = null;
 }
 function setDraft(k, v) { if (S.setDraft) S.setDraft[k] = v; }
 function pickProvider(id) {
@@ -1259,12 +1264,15 @@ function testResultHTML() {
 async function saveSettings() {
   try {
     const d = S.setDraft;
+    const isWin = S.settings && S.settings.platform === 'win32';
     const body = { provider: d.provider, base_url: d.base_url, model: d.model, temperature: d.temperature, max_workers: d.max_workers };
+    if (isWin) { body.wecom_agent_dir = d.wecom_agent_dir || ''; body.wecom_data_dir = d.wecom_data_dir || ''; }
     if (d.api_key && d.api_key.trim()) body.api_key = d.api_key.trim();
     if (d.provider === 'custom') body.base_url = d.base_url;
     S.settings = await api('/api/settings', { method: 'POST', body: body });
     // 重新读取表单（保留输入，清空 key）
-    const keep = { provider: S.setDraft.provider, base_url: S.settings.base_url, model: S.settings.model, temperature: S.settings.temperature, max_workers: S.settings.max_workers };
+    const keep = { provider: S.setDraft.provider, base_url: S.settings.base_url, model: S.settings.model, temperature: S.settings.temperature, max_workers: S.settings.max_workers,
+      wecom_agent_dir: S.settings.wecom_agent_dir || '', wecom_data_dir: S.settings.wecom_data_dir || '' };
     S.setDraft = Object.assign({ api_key: '' }, keep);
     toast('设置已保存', 'ok');
     await refreshStatus();
@@ -1289,18 +1297,80 @@ async function testSettings() {
   if (S.testResult.ok) toast('模型连接成功', 'ok'); else toast('连接失败：' + S.testResult.error, 'err');
 }
 
+function wecomTestHTML() {
+  const r = S.wecomTest;
+  if (!r) return '';
+  return r.ok ? `<div class="result-box ok">✅ ${esc(r.text || '读取成功')}</div>` : `<div class="result-box err">❌ ${esc(r.text || '检测失败')}</div>`;
+}
+
+function wecomWinCardHTML() {
+  const s = S.settings;
+  if (!s || s.platform !== 'win32') return '';
+  const d = S.setDraft, w = s.wecom || {}, p = s.wecom_paths || {};
+  return `
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-h"><h3>Windows 数据源 · wecom-agent</h3><span class="cap">${w.ok ? '<span class="badge green">已就绪</span>' : '<span class="badge amber">未就绪</span>'}</span></div>
+    <div class="form-grid">
+      <div class="field full"><label>wecom-agent 目录（仓库根目录）</label>
+        <input class="inp mono" id="s-wagent" value="${esc(d.wecom_agent_dir || '')}" placeholder="例：C:\\Users\\你\\wecom-agent" oninput="setDraft('wecom_agent_dir', this.value)">
+        <span class="hint">目录下要有 decrypt\\windows\\run.ps1。留空时自动找 项目\\vendor\\wecom-agent、~/wecom-agent。${p.agent_dir ? ' 当前识别到：' + esc(p.agent_dir) : ''}</span></div>
+      <div class="field full"><label>企业微信数据目录（WECOM_DATA_DIR，含 message.db 的账号目录）</label>
+        <input class="inp mono" id="s-wdata" value="${esc(d.wecom_data_dir || '')}" placeholder="例：C:\\Users\\你\\Documents\\WXWork\\<账号>\\Data" oninput="setDraft('wecom_data_dir', this.value)">
+        <span class="hint">留空时自动在 文档\\WXWork\\*\\Data 下找唯一一个含 message.db 的目录。${p.data_dir ? ' 当前识别到：' + esc(p.data_dir) : ''}</span></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn primary" onclick="saveWecomSource()">保存数据源设置</button>
+      <button class="btn" id="btnTestWecom" onclick="testWecomSource()">⚡ 检测数据源（读取 1 次企微）</button>
+    </div>
+    <div id="wecomTestResult">${wecomTestHTML()}</div>
+    <div class="note" style="margin-top:10px;font-size:11.5px;white-space:pre-wrap">${esc(w.text || '')}</div>
+  </div>`;
+}
+
+async function saveWecomSource() {
+  const d = S.setDraft;
+  try {
+    S.settings = await api('/api/settings', { method: 'POST', body: { wecom_agent_dir: d.wecom_agent_dir || '', wecom_data_dir: d.wecom_data_dir || '' } });
+    S.setDraft.wecom_agent_dir = S.settings.wecom_agent_dir || '';
+    S.setDraft.wecom_data_dir = S.settings.wecom_data_dir || '';
+    toast('数据源设置已保存', 'ok');
+    await refreshStatus();
+    render();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function testWecomSource() {
+  const btn = $('#btnTestWecom');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 检测中（读取 1 次企微，约 5~15 秒）…'; }
+  try {
+    const d = S.setDraft;
+    S.settings = await api('/api/settings', { method: 'POST', body: { wecom_agent_dir: d.wecom_agent_dir || '', wecom_data_dir: d.wecom_data_dir || '' } });
+    S.wecomTest = await api('/api/settings/test-wecom', { method: 'POST', body: {} });
+    S.settings = await api('/api/settings');
+  } catch (e) { S.wecomTest = { ok: false, text: e.message }; }
+  if (S.wecomTest.ok) toast('数据源检测通过', 'ok'); else toast('检测失败', 'err');
+  render();
+}
+
 function vSettings() {
   const s = S.settings;
   if (!s) return '';
   const w = s.wecom || {};
   const st = S.status || {};
   const ls = st.last_sync;
+  const isWin = s.platform === 'win32';
+  const step1 = isWin
+    ? '<b>安装 Windows 数据源 wecom-agent</b><span>git clone https://github.com/freanocank/wecom-agent 后执行 <b>pip install -r wecom-agent\\requirements.txt</b>；保持企业微信桌面端登录在线（不要用管理员身份运行本系统）。</span>'
+    : '<b>安装企微读取工具 wecom-local</b><span>从 GitHub 安装 wecom-local 并放到 ~/.local/bin/wecom-local；保持企业微信桌面端登录在线。</span>';
+  const step2 = isWin
+    ? '<b>启动本系统</b><span>双击项目目录里的 <b>start.bat</b>（或执行 <b>python app\\server.py</b>），浏览器打开 http://127.0.0.1:8765 。再到上方「Windows 数据源」里填 wecom-agent 目录与企业微信数据目录，点「检测数据源」。</span>'
+    : '<b>启动本系统</b><span>在项目目录执行 <b>python3 app/server.py</b>，浏览器打开 http://127.0.0.1:8765 。系统无需安装任何第三方 Python 依赖。</span>';
   return `
   <div class="page-head">
     <div>
       <div class="eyebrow">系统</div>
       <h1>数据接入与设置</h1>
-      <p class="sub">本地运行：企微数据走本机 wecom-local，模型 API 用你自己的 Key（OpenAI 兼容协议）。</p>
+      <p class="sub">本地运行：企微数据走本机 ${isWin ? 'wecom-agent' : 'wecom-local'}，模型 API 用你自己的 Key（OpenAI 兼容协议）。</p>
     </div>
     <div class="head-actions">
       <button class="btn" onclick="startSync('scan')">⟳ 重新扫描企微群</button>
@@ -1309,10 +1379,11 @@ function vSettings() {
   </div>
 
   ${settingsFormHTML()}
+  ${wecomWinCardHTML()}
 
   <div class="grid g12">
     <div class="card c6">
-      <div class="card-h"><h3>企微数据源 · wecom-local</h3><span class="cap">${w.ok ? '<span class="badge green">已连接</span>' : '<span class="badge amber">未就绪</span>'}</span></div>
+      <div class="card-h"><h3>企微数据源 · ${isWin ? 'wecom-agent（Windows）' : 'wecom-local'}</h3><span class="cap">${w.ok ? '<span class="badge green">已连接</span>' : '<span class="badge amber">未就绪</span>'}</span></div>
       <div class="kv"><span>可执行文件</span><b style="font-size:11.5px;word-break:break-all">${esc(w.binary || '—')}</b></div>
       <div class="kv"><span>数据目录</span><b style="font-size:11.5px;word-break:break-all">${esc(s.data_dir || '—')}</b></div>
       <div class="kv"><span>上次同步</span><b>${ls ? esc(fmtTime(ls.finished_at || ls.started_at)) + ' · ' + (ls.status === 'done' ? '成功' : '失败') : '尚未同步'}</b></div>
@@ -1329,8 +1400,8 @@ function vSettings() {
     <div class="card c6">
       <div class="card-h"><h3>使用说明 · 封装与分发</h3><span class="cap">给同事的安装步骤</span></div>
       <div class="steps-num">
-        <div class="step-row"><div class="no">1</div><div><b>安装企微读取工具 wecom-local</b><span>从 GitHub 安装 wecom-local 并放到 ~/.local/bin/wecom-local；保持企业微信桌面端登录在线。</span></div></div>
-        <div class="step-row"><div class="no">2</div><div><b>启动本系统</b><span>在项目目录执行 <b>python3 app/server.py</b>，浏览器打开 http://127.0.0.1:8765 。系统无需安装任何第三方 Python 依赖。</span></div></div>
+        <div class="step-row"><div class="no">1</div><div>${step1}</div></div>
+        <div class="step-row"><div class="no">2</div><div>${step2}</div></div>
         <div class="step-row"><div class="no">3</div><div><b>同步企微客户群</b><span>「仅扫描群名」秒级生成客户列表（按群名里的客户 ID 识别公司并合并同 ID 多群）；「同步今日 / 近 7 天」拉取群聊记录。</span></div></div>
         <div class="step-row"><div class="no">4</div><div><b>填自己的模型 API Key</b><span>豆包 / DeepSeek / OpenAI / 通义千问任选其一（或自定义 OpenAI 兼容地址），Key 只存在本机。保存后可「测试连接」。</span></div></div>
         <div class="step-row"><div class="no">5</div><div><b>开始分析</b><span>工作台点「分析 Top 20 活跃客户」批量分析，或在客户 360 里单客户「立即分析」；分析结果含实施需求 / 产品优化需求 / 竞品信号 / 情绪 / 健康分。</span></div></div>

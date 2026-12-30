@@ -9,7 +9,9 @@
 
 ---
 
-## 本地运行版（MVP · v0.9.0，可直接使用）
+## 本地运行版（MVP · v0.9.1，可直接使用）
+
+> macOS 走 wecom-local（下文不变）；**Windows 走 wecom-agent，见后面的「Windows 版」章节**。
 
 ### 环境要求
 
@@ -59,7 +61,9 @@ app/
 ├── server.py      # HTTP 服务（ThreadingHTTPServer）：静态页面 + JSON API（端口 8765）
 ├── db.py          # SQLite schema + settings.json 读写
 ├── parser.py      # 群名 → 客户 ID / 公司名 / 群类型
-├── wecom.py       # wecom-local CLI 封装（串行锁）
+├── wecom.py       # wecom-local CLI 封装（串行锁）；Windows 下切换为 wecom_win
+├── wecom_win.py   # Windows 数据源：包装 wecom-agent 的 decrypt/windows/run.ps1（仅 win32 生效）
+├── win/           # run_wecom.ps1：固定 UTF-8 输出后转调 wecom-agent 入口
 ├── sync.py        # 会话扫描 → 客户/群；按时间窗拉消息
 ├── members.py     # 群成员缓存 + KP 角色推断
 ├── llm.py         # OpenAI 兼容 Chat Completions 客户端 + 服务商列表
@@ -85,12 +89,63 @@ app/
 | POST | `/api/sync` | 后台同步 `{scope: scan\|today\|7d\|30d\|all}` → `job_id` |
 | POST | `/api/analyze` | 后台批量分析 `{limit}` 或 `{ids:[...]}` → `job_id` |
 | GET | `/api/jobs/<id>` | 任务进度 |
-| GET/POST | `/api/settings` | 读/存模型配置（Key 只回显掩码） |
+| GET/POST | `/api/settings` | 读/存模型配置（Key 只回显掩码）；Windows 下额外读写 `wecom_agent_dir` / `wecom_data_dir` |
 | POST | `/api/settings/test` | 测试模型连接 |
+| POST | `/api/settings/test-wecom` | 检测企微数据源（Windows 真读一次 wecom-agent；macOS 走 wecom-local doctor） |
 | GET | `/api/requirements?kind&priority` | 需求中心 |
 | PATCH | `/api/requirements/<id>` | 需求状态流转 |
 
 > 本地服务只监听 `127.0.0.1`，不做局域网暴露；API Key 只保存在本机 `app/data/settings.json`。
+
+---
+
+## Windows 版（v0.9.1）
+
+`wecom-local` 只支持 macOS（LLDB attach）。Windows 的数据源改用 [wecom-agent](https://github.com/freanocank/wecom-agent) 的 Windows 本地读取（`decrypt/windows/run.ps1`）。
+**macOS 部分没有任何改动**：`app/wecom.py` 运行时按系统自动切换（`sys.platform == "win32"` → `app/wecom_win.py`），其余同步 / 分析 / 界面代码两端共用。
+
+### 环境要求（Windows）
+
+- Windows 10 / 11 + Python 3.10+（安装时勾选 **Add python.exe to PATH**）
+- 本机已安装并登录 **企业微信桌面端（WXWork）**；**不要用管理员身份运行本系统**（wecom-agent 的权限校验会拒绝提权会话）
+- [wecom-agent](https://github.com/freanocank/wecom-agent)：
+  ```bat
+  git clone https://github.com/freanocank/wecom-agent
+  pip install -r wecom-agent\requirements.txt
+  ```
+- 一个大模型 API Key（同 macOS；也可先用「演示模型」体验）
+
+### 启动与首次配置（Windows）
+
+```bat
+git clone https://github.com/lingxingwen-bot/lingxing-customer-insight.git
+cd lingxing-customer-insight
+start.bat                        :: 等价于 python app\server.py，默认 http://127.0.0.1:8765
+```
+
+1. 浏览器打开 http://127.0.0.1:8765 →「数据接入与设置」
+2. 在「**Windows 数据源 · wecom-agent**」卡片里填两个目录（系统也会自动尝试识别）：
+   - **wecom-agent 目录**：克隆下来的仓库根目录（含 `decrypt\windows\run.ps1`）。留空时依次找 项目 `vendor\wecom-agent`、`%USERPROFILE%\wecom-agent`、`文档\wecom-agent`；也可设环境变量 `WECOM_AGENT_DIR`
+   - **企业微信数据目录（WECOM_DATA_DIR）**：含 `message.db` 的账号目录，一般在 `文档\WXWork\<账号>\Data`。只登录过一个账号时自动识别（在 `文档\WXWork\*\Data` 下找含 `message.db` 的目录）；也可设环境变量 `WECOM_DATA_DIR`
+3. 点「⚡ 检测数据源（读取 1 次企微）」→ 成功后「仅扫描群名」→「同步今日聊天记录」
+4. 其余（模型配置、分析、客户 360、需求中心）与 macOS 完全相同
+
+### Windows 与 macOS 的差异
+
+| | macOS | Windows |
+| --- | --- | --- |
+| 数据源 | wecom-local（`~/.local/bin/wecom-local`） | wecom-agent 的 `decrypt/windows/run.ps1`（经 `app/win/run_wecom.ps1` 固定 UTF-8 输出） |
+| 单页拉取条数 | 100 | 500（每次调用都要重新取密钥，减少翻页次数） |
+| 启动脚本 | `./start.sh` | `start.bat` |
+| 配置项 | 无 | 设置页「Windows 数据源」：wecom-agent 目录 / 企业微信数据目录 |
+| 专属接口 | — | `POST /api/settings/test-wecom`（设置页「检测数据源」） |
+
+### 注意事项（Windows）
+
+- wecom-agent 每次调用都会从 WXWork 进程内存里取数据库密钥（约 3~10 秒），所以 Windows 同步比 macOS 慢一些；同步任务在后台跑，不卡界面。
+- 企业微信版本升级后 wecom-agent 可能需要更新（`git pull`）；取不到密钥时先确认企业微信已登录、且本系统**不是**管理员身份运行。
+- 会话区分：wecom-agent 的 Windows 会话 ID 以 `S:` 开头是单聊，其余按群聊处理；群名解析、同 ID 多群合并等逻辑两端完全一致。
+- 读到的仍是「你自己已登录账号」的本地数据，只在本机处理，不会上传。
 
 ---
 
@@ -163,6 +218,7 @@ lingxing-customer-insight/
 ## 待办 / Roadmap
 
 - [x] 本地可运行 MVP：wecom-local 采集 + SQLite + 模型 API 并发分析 + 本地 Web 界面（v0.9.0）
+- [x] Windows 数据源：接 wecom-agent 的 Windows 本地读取 + 设置页数据源配置（v0.9.1，macOS 不变）
 - [ ] 封装为桌面应用 / 一键安装包（双击启动、内置 wecom-local）
 - [ ] 飞书需求单：从「复制文案 / 一键预填跳转」升级为「自动提交」
 - [ ] 增强设计中的 P0 功能：我的待办 / 需求闭环 · 群成员异动 · 回复助手 · 交接与周报导出

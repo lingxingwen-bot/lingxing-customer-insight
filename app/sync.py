@@ -86,10 +86,11 @@ def _save_messages(customer_id, conv_id, msgs):
 
 def fetch_messages(conv_id, since, max_pages=5):
     """拉取单个群 since 之后的消息（按时间倒序翻页，遇旧消息即停）。"""
+    page = getattr(wecom, "PAGE_SIZE", 100)
     batch = []
     offset = 0
-    while offset < max_pages * 100:
-        d = wecom.history(conv_id, limit=100, offset=offset)
+    while offset < max_pages * page:
+        d = wecom.history(conv_id, limit=page, offset=offset)
         msgs = d.get("messages") or []
         if not msgs:
             break
@@ -99,9 +100,9 @@ def fetch_messages(conv_id, since, max_pages=5):
                 batch.append(m)
             else:
                 hit_old = True
-        if hit_old or len(msgs) < 100:
+        if hit_old or len(msgs) < page:
             break
-        offset += 100
+        offset += page
     return batch
 
 

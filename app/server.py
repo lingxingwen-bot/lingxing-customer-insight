@@ -44,7 +44,7 @@ def wecom_status():
         d = wecom.doctor()
         text = (d.get("text") or "")
         ok = bool(d.get("ok")) and ("ready" in text.lower())
-        val = {"ok": ok, "text": text[:120], "binary": wecom.WECOM_BIN, "available": wecom.available()}
+        val = {"ok": ok, "text": text[:120], "binary": wecom.binary_label(), "available": wecom.available()}
         _DOCTOR_CACHE.update({"at": time.time(), "val": val})
         return val
 
@@ -83,7 +83,8 @@ def api_status():
     }
     last = db.q1("SELECT * FROM sync_log ORDER BY id DESC LIMIT 1")
     last_sync = dict(last) if last else None
-    return {"wecom": wecom_status(), "counts": counts, "model": model_status(), "last_sync": last_sync}
+    return {"wecom": wecom_status(), "counts": counts, "model": model_status(), "last_sync": last_sync,
+            "platform": sys.platform}
 
 
 def api_dashboard():
@@ -280,6 +281,10 @@ def api_settings_get():
         "api_key_masked": db.mask_key(s.get("api_key") or ""),
         "providers": llm.PROVIDERS,
         "wecom": wecom_status(),
+        "wecom_agent_dir": s.get("wecom_agent_dir") or "",
+        "wecom_data_dir": s.get("wecom_data_dir") or "",
+        "wecom_paths": wecom.resolved(),
+        "platform": sys.platform,
         "data_dir": db.DATA_DIR,
     }
 
@@ -309,8 +314,20 @@ def api_settings_save(body):
                 s[k] = max(1, min(16, int(body[k])))
             except Exception:
                 pass
+    for k in ("wecom_agent_dir", "wecom_data_dir"):
+        if k in body:
+            s[k] = str(body.get(k) or "").strip()
     db.save_settings(s)
+    if "wecom_agent_dir" in body or "wecom_data_dir" in body:
+        _DOCTOR_CACHE.update({"at": 0, "val": None})
     return api_settings_get()
+
+
+def api_wecom_test():
+    """设置页「检测数据源」：Windows 真读一次 wecom-agent，macOS 走 wecom-local doctor。"""
+    r = wecom.test_connection()
+    _DOCTOR_CACHE.update({"at": 0, "val": None})
+    return r
 
 
 def api_settings_test(body):
@@ -523,6 +540,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(api_settings_save(body))
             if method == "POST" and path == "/api/settings/test":
                 return self._send_json(api_settings_test(body))
+            if method == "POST" and path == "/api/settings/test-wecom":
+                return self._send_json(api_wecom_test())
 
             return self._send_json({"error": "not found", "path": path}, 404)
         except Exception as e:

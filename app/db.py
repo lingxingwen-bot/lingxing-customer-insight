@@ -137,6 +137,9 @@ DEFAULT_SETTINGS = {
     "temperature": 0.1,
     "max_workers": 6,
     "sync_workers": 1,
+    # 仅 Windows 数据源（wecom-agent）使用，macOS 忽略
+    "wecom_agent_dir": "",
+    "wecom_data_dir": "",
 }
 
 
