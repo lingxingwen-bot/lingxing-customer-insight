@@ -106,8 +106,24 @@ def fetch_messages(conv_id, since, max_pages=5):
     return batch
 
 
+def _uptodate(synced_last_id, last_message_id, synced_since, since):
+    """上次拉取后群的最新消息 ID 没变、且上次覆盖的窗口不短于本次 → 本次可以跳过这个群。"""
+    if synced_last_id is None or last_message_id is None:
+        return False
+    if int(synced_last_id) != int(last_message_id):
+        return False
+    if synced_since is None or int(synced_since) > int(since):
+        return False
+    return True
+
+
 def sync_messages(scope="today", job_id=None):
-    """按时间窗拉消息。scope: today | 7d | 30d | all"""
+    """按时间窗拉消息。scope: today | 7d | 30d | all
+
+    增量：wecom-local 每次调用都要重新 attach 企微（约 2.5s，且只能串行），所以对
+    「群最新消息 ID 自上次同步以来没变、且上次覆盖的时间窗不短于本次」的群直接跳过，
+    只拉有新消息的群。首次升级后 synced_last_id 为空，会完整走一遍，之后就是增量的。
+    """
     now = db.now()
     if scope == "today":
         since = _today_start()
@@ -118,42 +134,60 @@ def sync_messages(scope="today", job_id=None):
     else:
         since = 0
 
-    convs = db.q(
-        """SELECT c.conversation_id, c.customer_id, c.name, c.last_message_time
+    rows = db.q(
+        """SELECT c.conversation_id, c.customer_id, c.name, c.last_message_id,
+                  c.synced_last_id, c.synced_since, c.last_message_time
            FROM conversation c WHERE c.customer_id IS NOT NULL
              AND (c.last_message_time IS NULL OR c.last_message_time >= ?)
            ORDER BY c.last_message_time DESC""",
         (since,),
     )
-    total = len(convs)
+    pending = [r for r in rows if not _uptodate(r["synced_last_id"], r["last_message_id"], r["synced_since"], since)]
+    skipped = len(rows) - len(pending)
+    total = len(pending)
     if job_id:
-        jobs.update(job_id, total=total, done=0, failed=0, detail="同步消息 0/%d" % total)
+        if total:
+            jobs.update(job_id, total=total, done=0, failed=0,
+                        detail="同步消息 0/%d%s" % (total, ("（跳过 %d 个无新消息群）" % skipped) if skipped else ""))
+        else:
+            jobs.update(job_id, total=0, done=0, failed=0,
+                        detail=("无新消息，跳过 %d 个群" % skipped) if skipped else "没有需要拉取消息的群")
 
     done = 0
     failed = 0
     saved = 0
-    for row in convs:
+    for row in pending:
         try:
             batch = fetch_messages(row["conversation_id"], since)
             saved += _save_messages(row["customer_id"], row["conversation_id"], batch)
         except Exception:
             failed += 1
+        else:
+            # 只有拉取成功才标记「已同步到 last_message_id」；失败的群下次还会重试
+            db.ex(
+                "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
+                (row["last_message_id"], since, row["conversation_id"]),
+            )
         done += 1
         if job_id:
             jobs.update(job_id, done=done, failed=failed, detail="同步消息 %d/%d" % (done, total))
-    return {"groups": total, "saved": saved, "failed": failed, "since": since}
+    return {"groups": total, "skipped": skipped, "saved": saved, "failed": failed, "since": since}
 
 
 def sync_customer(cid, days=14):
     """单独同步一个客户的群消息（近 days 天）。"""
     since = db.now() - days * 86400
-    convs = db.q("SELECT conversation_id FROM conversation WHERE customer_id=?", (cid,))
+    convs = db.q("SELECT conversation_id, last_message_id FROM conversation WHERE customer_id=?", (cid,))
     saved = 0
     for r in convs:
         try:
             saved += _save_messages(cid, r["conversation_id"], fetch_messages(r["conversation_id"], since))
         except Exception:
-            pass
+            continue
+        db.ex(
+            "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
+            (r["last_message_id"], since, r["conversation_id"]),
+        )
     return {"groups": len(convs), "saved": saved}
 
 
@@ -176,9 +210,10 @@ def run_sync_job(jid, scope="today"):
         jobs.update(jid, detail="会话扫描完成，开始拉取消息…", done=0)
         msg_stat = sync_messages(scope, jid)
         dur = db.now() - started
-        detail = "扫描 %d 会话 · 命中 %d 个领星群 · 客户 %d 家 · 新增消息 %d 条 · 耗时 %ds" % (
+        skip_txt = (" · 跳过 %d 个无新消息群" % msg_stat["skipped"]) if msg_stat.get("skipped") else ""
+        detail = "扫描 %d 会话 · 命中 %d 个领星群 · 客户 %d 家 · 新增消息 %d 条%s · 耗时 %ds" % (
             conv_stat["scanned"], conv_stat["matched"],
-            db.q1("SELECT COUNT(*) c FROM customer")["c"], msg_stat["saved"], dur,
+            db.q1("SELECT COUNT(*) c FROM customer")["c"], msg_stat["saved"], skip_txt, dur,
         )
         db.ex("INSERT INTO sync_log(kind,started_at,finished_at,status,detail) VALUES(?,?,?,?,?)", (scope, started, db.now(), "done", detail))
         jobs.finish(jid, "done", result={**conv_stat, **msg_stat, "detail": detail})

@@ -376,7 +376,7 @@ function vDashboard() {
       <p class="sub" style="margin:0 0 18px;color:var(--ink2);font-size:13px">系统会自动扫描你企业微信里的「领星」客户群，按群名里的客户 ID 识别公司名称并合并同一客户的多个群（财务群 / 供应链群等），无需手工建客户。</p>
       <div class="steps-num">
         <div class="step-row"><div class="no">1</div><div><b>企业微信数据源（${srcName}）</b><span>${w.ok ? '已就绪：检测到本机企业微信进程 ✅' : '未就绪：请先打开企业微信桌面端并确认已安装 ' + srcName + '（' + esc(w.text || '') + '）'}</span></div></div>
-        <div class="step-row"><div class="no">2</div><div><b>扫描企微群并同步聊天记录</b><span>先点「仅扫描群名」秒级生成客户列表；再点「同步今日聊天记录」拉取今天的群消息（${isWin ? 'Windows 走 wecom-agent，每次调用会重新取密钥，比 macOS 慢一些' : 'wecom-local 需串行调用，约 1~2 分钟'}）。</span>
+        <div class="step-row"><div class="no">2</div><div><b>扫描企微群并同步聊天记录</b><span>先点「仅扫描群名」秒级生成客户列表；再点「同步今日聊天记录」拉取今天的群消息（${isWin ? 'Windows 走 wecom-agent，每次调用会重新取密钥较慢' : 'wecom-local 需串行调用，每个群约 2~3 秒'}；已同步且无新消息的群会自动跳过，只有新消息的群才会重新拉取）。</span>
           <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm primary" onclick="startSync('scan')">⟳ 仅扫描群名</button><button class="btn sm" onclick="startSync('today')">⟳ 同步今日聊天记录</button></div></div></div>
         <div class="step-row"><div class="no">3</div><div><b>配置模型 API 并开始分析</b><span>${m.configured ? '模型已配置：' + esc(m.provider_name + ' · ' + m.model) + ' ✅' : '尚未配置模型：到「数据接入与设置」里填豆包 / DeepSeek / OpenAI / 通义千问的 API Key，或先用「演示模型」体验。'}</span>
           <div style="margin-top:8px"><a class="btn sm" href="#/settings">前往数据接入与设置 →</a></div></div></div>
@@ -1402,7 +1402,7 @@ function vSettings() {
       <div class="steps-num">
         <div class="step-row"><div class="no">1</div><div>${step1}</div></div>
         <div class="step-row"><div class="no">2</div><div>${step2}</div></div>
-        <div class="step-row"><div class="no">3</div><div><b>同步企微客户群</b><span>「仅扫描群名」秒级生成客户列表（按群名里的客户 ID 识别公司并合并同 ID 多群）；「同步今日 / 近 7 天」拉取群聊记录。</span></div></div>
+        <div class="step-row"><div class="no">3</div><div><b>同步企微客户群</b><span>「仅扫描群名」秒级生成客户列表（按群名里的客户 ID 识别公司并合并同 ID 多群）；「同步今日 / 近 7 天」拉取群聊记录，增量同步：已同步且无新消息的群自动跳过。</span></div></div>
         <div class="step-row"><div class="no">4</div><div><b>填自己的模型 API Key</b><span>豆包 / DeepSeek / OpenAI / 通义千问任选其一（或自定义 OpenAI 兼容地址），Key 只存在本机。保存后可「测试连接」。</span></div></div>
         <div class="step-row"><div class="no">5</div><div><b>开始分析</b><span>工作台点「分析 Top 20 活跃客户」批量分析，或在客户 360 里单客户「立即分析」；分析结果含实施需求 / 产品优化需求 / 竞品信号 / 情绪 / 健康分。</span></div></div>
       </div>

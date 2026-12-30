@@ -48,7 +48,9 @@ CREATE TABLE IF NOT EXISTS conversation (
   last_message_time INTEGER,
   created_time INTEGER,
   source TEXT DEFAULT '群名解析',
-  updated_at INTEGER
+  updated_at INTEGER,
+  synced_last_id INTEGER,
+  synced_since INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_conv_customer ON conversation(customer_id);
 
@@ -158,6 +160,12 @@ def conn():
 def init():
     c = conn()
     c.executescript(SCHEMA)
+    # 轻量迁移：老库补列（synced_last_id / synced_since 用于增量同步，见 sync.py）
+    cols = {r[1] for r in c.execute("PRAGMA table_info(conversation)").fetchall()}
+    if "synced_last_id" not in cols:
+        c.execute("ALTER TABLE conversation ADD COLUMN synced_last_id INTEGER")
+    if "synced_since" not in cols:
+        c.execute("ALTER TABLE conversation ADD COLUMN synced_since INTEGER")
     c.commit()
 
 

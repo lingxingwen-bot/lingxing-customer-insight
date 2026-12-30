@@ -1,5 +1,11 @@
 # 版本记录
 
+## v0.9.2 — 2026-12-30
+- **增量同步聊天记录（提速）**：wecom-local 每次调用都要重新 attach 企微（约 2.5 秒，且 lldb 独占只能串行），所以改为「只拉有新消息的群」——`sync_conversations()` 扫会话列表拿到每个群的 `last_message_id`，`sync_messages()` 跳过「最新消息 ID 没变、且上次覆盖的时间窗不短于本次」的群
+- `conversation` 表新增 `synced_last_id` / `synced_since`（老库 `db.init()` 自动 `ALTER TABLE` 补列）；拉取成功才写标记，失败的群下次自动重试
+- 进度与结果文案带「跳过 N 个无新消息群」；没有需要拉取的群时直接完成，不再空转
+- 单客户「同步」也会更新同步标记；页面文案补充增量说明
+
 ## v0.9.1 — 2026-12-30
 - **Windows 版数据源（新增，macOS 不变）**：Windows 上 `wecom-local` 不可用，改用 [wecom-agent](https://github.com/freanocank/wecom-agent) 的 Windows 本地读取（`decrypt/windows/run.ps1`）；`wecom.py` 按 `sys.platform == "win32"` 自动切到新模块 `app/wecom_win.py`，macOS 的 wecom-local 封装保持原样
 - `app/wecom_win.py`：调 PowerShell（`app/win/run_wecom.ps1`，固定 UTF-8 输出）→ wecom-agent `conversations / chat / members --json`，映射为原数据结构；`S:` 开头会话按单聊过滤，其余按群聊；`send_time` 毫秒自动归一为秒；`PAGE_SIZE=500` 减少翻页（每次调用都要重新取密钥）；`run_wecom.ps1` 只保留 ASCII 字符（Windows PowerShell 5.1 会把无 BOM 的 .ps1 按 ANSI 读，中文注释会破坏解析）
