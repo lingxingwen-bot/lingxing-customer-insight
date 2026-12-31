@@ -7,6 +7,7 @@ import time
 import analyze
 import db
 import jobs
+import members
 import parser
 import wecom
 
@@ -206,45 +207,91 @@ def sync_messages(scope="today", job_id=None):
     done = 0
     failed = 0
     saved = 0
+    errors = []
     touched = []            # 本次拉到新消息的客户（供「同步并分析」自动触发分析）
     seen_cust = set()
     for row in pending:
         try:
             batch = fetch_messages(row["conversation_id"], since)
             saved += _save_messages(row["customer_id"], row["conversation_id"], batch)
-        except Exception:
+        except Exception as e:
             failed += 1
-        else:
-            # 只有拉取成功才标记「已同步到 last_message_id」；失败的群下次还会重试
-            db.ex(
-                "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
-                (row["last_message_id"], since, row["conversation_id"]),
-            )
-            if row["customer_id"] not in seen_cust:
-                seen_cust.add(row["customer_id"])
-                touched.append(row["customer_id"])
+            msg = str(e) or e.__class__.__name__
+            if len(errors) < 3:
+                errors.append(msg)
+            done += 1
+            if job_id:
+                jobs.update(job_id, done=done, failed=failed, detail="同步消息 %d/%d" % (done, total))
+            # 权限不足 / 数据源不可用 / 企微没开等是全局性错误：立即中止，避免空跑数百个群还误报成功
+            if wecom.is_fatal_error(msg):
+                raise wecom.WecomError(msg)
+            continue
+        # 只有拉取成功才标记「已同步到 last_message_id」；失败的群下次还会重试
+        db.ex(
+            "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
+            (row["last_message_id"], since, row["conversation_id"]),
+        )
+        if row["customer_id"] not in seen_cust:
+            seen_cust.add(row["customer_id"])
+            touched.append(row["customer_id"])
         done += 1
         if job_id:
             jobs.update(job_id, done=done, failed=failed, detail="同步消息 %d/%d" % (done, total))
-    return {"groups": total, "skipped": skipped, "saved": saved, "failed": failed, "since": since,
-            "customer_ids": touched}
+    if total and failed == total:
+        raise wecom.WecomError("全部 %d 个群同步失败：%s" % (total, errors[0] if errors else "未知错误"))
+    # 同步聊天记录后立即刷新客户侧 KP（纯本地：成员缓存 + 聊天发言人统计，不额外调企微接口）
+    kp_updated = 0
+    for cid in touched:
+        try:
+            r = members.refresh_members(cid, best_effort=True, api=False)
+            if r.get("kp"):
+                kp_updated += 1
+        except Exception:
+            continue
+    try:
+        bp = members.backfill_empty_kp(api=False)
+        kp_updated += int(bp.get("updated") or 0)
+    except Exception:
+        pass
+    return {"groups": total, "skipped": skipped, "saved": saved, "failed": failed, "errors": errors, "since": since,
+            "customer_ids": touched, "kp_updated": kp_updated}
 
 
 def sync_customer(cid, days=14):
     """单独同步一个客户的群消息（近 days 天）。"""
+    try:
+        days = int(days)
+    except Exception:
+        days = 14
+    days = max(1, min(36500, days))
     since = db.now() - days * 86400
     convs = db.q("SELECT conversation_id, last_message_id FROM conversation WHERE customer_id=?", (cid,))
     saved = 0
+    failed = 0
+    errors = []
     for r in convs:
         try:
-            saved += _save_messages(cid, r["conversation_id"], fetch_messages(r["conversation_id"], since))
-        except Exception:
+            batch = fetch_messages(r["conversation_id"], since)
+            saved += _save_messages(cid, r["conversation_id"], batch)
+        except Exception as e:
+            failed += 1
+            msg = str(e) or e.__class__.__name__
+            if len(errors) < 3:
+                errors.append(msg)
+            if wecom.is_fatal_error(msg):
+                raise wecom.WecomError(msg)
             continue
         db.ex(
             "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
             (r["last_message_id"], since, r["conversation_id"]),
         )
-    return {"groups": len(convs), "saved": saved}
+    if convs and failed == len(convs):
+        raise wecom.WecomError("该客户的 %d 个群全部同步失败：%s" % (len(convs), errors[0] if errors else "未知错误"))
+    try:
+        members.refresh_members(cid, best_effort=True, api=False)
+    except Exception:
+        pass
+    return {"groups": len(convs), "saved": saved, "failed": failed, "errors": errors}
 
 
 def run_sync_job(jid, scope="today", analyze_after=False):
@@ -271,9 +318,14 @@ def run_sync_job(jid, scope="today", analyze_after=False):
         msg_stat = sync_messages(scope, jid)
         dur = db.now() - started
         skip_txt = (" · 跳过 %d 个无新消息群" % msg_stat["skipped"]) if msg_stat.get("skipped") else ""
-        detail = "【%s】扫描 %d 会话 · 命中 %d 个领星群 · 客户 %d 家 · 新增消息 %d 条%s · 耗时 %ds" % (
+        kp_txt = (" · 更新 KP %d 家" % msg_stat["kp_updated"]) if msg_stat.get("kp_updated") else ""
+        fail_txt = ""
+        if msg_stat.get("failed"):
+            first_err = (msg_stat.get("errors") or [""])[0]
+            fail_txt = " · 失败 %d 个群%s" % (msg_stat["failed"], ("（%s）" % first_err[:120]) if first_err else "")
+        detail = "【%s】扫描 %d 会话 · 命中 %d 个领星群 · 客户 %d 家 · 新增消息 %d 条%s%s%s · 耗时 %ds" % (
             scope_label(scope), conv_stat["scanned"], conv_stat["matched"],
-            db.q1("SELECT COUNT(*) c FROM customer")["c"], msg_stat["saved"], skip_txt, dur,
+            db.q1("SELECT COUNT(*) c FROM customer")["c"], msg_stat["saved"], skip_txt, kp_txt, fail_txt, dur,
         )
         db.ex("INSERT INTO sync_log(kind,started_at,finished_at,status,detail) VALUES(?,?,?,?,?)", (scope, started, db.now(), "done", detail))
         res = {**conv_stat, **msg_stat, "detail": detail, "scope_label": scope_label(scope)}

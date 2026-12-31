@@ -4,3 +4,11 @@ node_modules/
 __pycache__/
 *.pyc
 app/data/
+
+# macOS 打包生成物（由 launcher/mac/build.sh 生成）
+dist/
+客户洞察分析系统.app/Contents/MacOS/CustomerInsight
+客户洞察分析系统.app/Contents/_CodeSignature/
+客户洞察分析系统.app/Contents/Resources/python/
+客户洞察分析系统.app/Contents/Resources/backend/
+客户洞察分析系统.app/Contents/Resources/bin/

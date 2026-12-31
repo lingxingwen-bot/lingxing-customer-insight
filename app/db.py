@@ -21,6 +21,16 @@ CREATE TABLE IF NOT EXISTS customer (
   grade TEXT DEFAULT '',
   stage TEXT DEFAULT '实施中',
   owner TEXT DEFAULT '',
+  region TEXT DEFAULT '',
+  address TEXT DEFAULT '',
+  lat REAL,
+  lng REAL,
+  geo_level TEXT DEFAULT '',
+  geo_label TEXT DEFAULT '',
+  geo_city TEXT DEFAULT '',
+  geo_district TEXT DEFAULT '',
+  geo_src TEXT DEFAULT '',
+  geo_at INTEGER,
   platforms TEXT DEFAULT '[]',
   logistics TEXT DEFAULT '[]',
   modules TEXT DEFAULT '[]',
@@ -90,9 +100,50 @@ CREATE TABLE IF NOT EXISTS requirement (
   quote_time INTEGER,
   evidence_message_id INTEGER,
   confidence REAL DEFAULT 0.7,
-  created_at INTEGER
+  created_at INTEGER,
+  module_page TEXT DEFAULT '',
+  region TEXT DEFAULT '',
+  feedback_role TEXT DEFAULT '',
+  platform TEXT DEFAULT '',
+  competitor TEXT DEFAULT '',
+  quick_type TEXT DEFAULT '',
+  feedback_desc TEXT DEFAULT '',
+  submit_status TEXT DEFAULT '',
+  submit_evidence TEXT DEFAULT '',
+  submit_sender TEXT DEFAULT '',
+  submit_time INTEGER,
+  submit_evidence_message_id INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_req_customer ON requirement(customer_id);
+
+CREATE TABLE IF NOT EXISTS ticket (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id TEXT,
+  conversation_id TEXT DEFAULT '',
+  title TEXT DEFAULT '',
+  detail TEXT DEFAULT '',
+  severity TEXT DEFAULT '中',
+  ticket_no TEXT DEFAULT '',
+  quote TEXT DEFAULT '',
+  quote_sender TEXT DEFAULT '',
+  report_time INTEGER,
+  report_evidence_message_id INTEGER,
+  submit_evidence TEXT DEFAULT '',
+  submit_sender TEXT DEFAULT '',
+  submit_time INTEGER,
+  submit_evidence_message_id INTEGER,
+  result_status TEXT DEFAULT '待反馈',
+  result_detail TEXT DEFAULT '',
+  result_quote TEXT DEFAULT '',
+  result_sender TEXT DEFAULT '',
+  result_time INTEGER,
+  result_evidence_message_id INTEGER,
+  confidence REAL DEFAULT 0.7,
+  created_at INTEGER,
+  updated_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_ticket_customer ON ticket(customer_id);
+CREATE INDEX IF NOT EXISTS idx_ticket_submit_time ON ticket(submit_time);
 
 CREATE TABLE IF NOT EXISTS competitor_signal (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -142,6 +193,10 @@ DEFAULT_SETTINGS = {
     # 仅 Windows 数据源（wecom-agent）使用，macOS 忽略
     "wecom_agent_dir": "",
     "wecom_data_dir": "",
+    # 首次启动引导是否已展示（v0.24.0）
+    "onboarding_seen": False,
+    # 客户地图：高德 Web 服务 Key（可选，用于详细地址精准地理编码；不填则用内置区县中心点近似定位）
+    "amap_key": "",
 }
 
 
@@ -157,6 +212,17 @@ def conn():
     return c
 
 
+def close_thread():
+    """关闭当前线程的 SQLite 连接（HTTP 短连接线程结束前调用，避免连接堆积）。"""
+    c = getattr(_local, "conn", None)
+    if c is not None:
+        try:
+            c.close()
+        except Exception:
+            pass
+        _local.conn = None
+
+
 def init():
     c = conn()
     c.executescript(SCHEMA)
@@ -166,6 +232,44 @@ def init():
         c.execute("ALTER TABLE conversation ADD COLUMN synced_last_id INTEGER")
     if "synced_since" not in cols:
         c.execute("ALTER TABLE conversation ADD COLUMN synced_since INTEGER")
+    # 客户地区（手工表格导入 / 客户 360 编辑，用于同地区培训排期）
+    # 以及客户详细地址 + 地图地理编码缓存（v0.26.0 客户地图）
+    cust_cols = {r[1] for r in c.execute("PRAGMA table_info(customer)").fetchall()}
+    for col, typ in (
+        ("region", "TEXT DEFAULT ''"),
+        ("address", "TEXT DEFAULT ''"),
+        ("lat", "REAL"),
+        ("lng", "REAL"),
+        ("geo_level", "TEXT DEFAULT ''"),
+        ("geo_label", "TEXT DEFAULT ''"),
+        ("geo_city", "TEXT DEFAULT ''"),
+        ("geo_district", "TEXT DEFAULT ''"),
+        ("geo_src", "TEXT DEFAULT ''"),
+        ("geo_at", "INTEGER"),
+    ):
+        if col not in cust_cols:
+            c.execute("ALTER TABLE customer ADD COLUMN %s %s" % (col, typ))
+    # 产品功能需求字段（与飞书需求收集表字段对齐）
+    req_cols = {r[1] for r in c.execute("PRAGMA table_info(requirement)").fetchall()}
+    for col, typ in (
+        ("module_page", "TEXT DEFAULT ''"),
+        ("region", "TEXT DEFAULT ''"),
+        ("feedback_role", "TEXT DEFAULT ''"),
+        ("platform", "TEXT DEFAULT ''"),
+        ("competitor", "TEXT DEFAULT ''"),
+        ("quick_type", "TEXT DEFAULT ''"),
+        ("feedback_desc", "TEXT DEFAULT ''"),
+        # 产品功能需求 · 客服是否已帮客户提需求（聊天自动识别）
+        ("submit_status", "TEXT DEFAULT ''"),
+        ("submit_evidence", "TEXT DEFAULT ''"),
+        ("submit_sender", "TEXT DEFAULT ''"),
+        ("submit_time", "INTEGER"),
+        ("submit_evidence_message_id", "INTEGER"),
+    ):
+        if col not in req_cols:
+            c.execute("ALTER TABLE requirement ADD COLUMN %s %s" % (col, typ))
+    # 老库已有产品功能需求没有识别记录，统一按「待提需求」展示，等待下次分析更新
+    c.execute("UPDATE requirement SET submit_status='待提需求' WHERE kind='optimization' AND (submit_status IS NULL OR TRIM(submit_status)='')")
     c.commit()
 
 

@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:," />
 <title>客户洞察分析系统 · 领星ERP</title>
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+<link rel="stylesheet" href="/vendor/leaflet/MarkerCluster.css" />
+<link rel="stylesheet" href="/vendor/leaflet/MarkerCluster.Default.css" />
 <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -19,8 +23,11 @@
       <div class="nav-label">工作区</div>
       <a class="nav-item" data-route="/dashboard" href="#/dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></svg>工作台总览</a>
       <a class="nav-item" data-route="/customers" href="#/customers"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>客户列表</a>
+      <a class="nav-item" data-route="/map" href="#/map"><svg viewBox="0 0 24 24"><path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>客户地图</a>
       <a class="nav-item" data-route="/customer" href="#/customer"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>客户 360</a>
-      <a class="nav-item" data-route="/requirements" href="#/requirements"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>需求中心</a>
+      <a class="nav-item" data-route="/requirements/implementation" href="#/requirements/implementation"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>实施培训需求</a>
+      <a class="nav-item" data-route="/requirements/optimization" href="#/requirements/optimization"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>产品功能需求</a>
+      <a class="nav-item" data-route="/tickets" href="#/tickets"><svg viewBox="0 0 24 24"><path d="M8 2v3M16 2v3M3.5 9h17"/><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 14h3M8 17.5h6"/></svg>群内工单识别</a>
       <div class="nav-label">系统</div>
       <a class="nav-item" data-route="/settings" href="#/settings"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg>数据接入与设置</a>
     </nav>
@@ -40,7 +47,8 @@
     <header class="topbar">
       <div class="crumb"><span id="crumbGroup">工作区</span><i>/</i><b id="crumbName">工作台总览</b></div>
       <div class="topbar-right">
-        <div class="search" onclick="focusCustomerSearch()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>搜索客户名称 / ID…</span><kbd>/</kbd></div>
+        <div class="search" id="topSearch" onclick="focusCustomerSearch()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>搜索客户名称 / ID…</span><kbd>/</kbd></div>
+        <button class="btn sm" id="btnHelp" onclick="openHelp()" title="查看系统使用帮助">📖 帮助</button>
         <button class="btn sm" id="btnTopSync" onclick="startSync('today')">⟳ 同步今日</button>
         <div class="avatar">黄</div>
       </div>
@@ -51,6 +59,8 @@
 </div>
 <div id="modalRoot"></div>
 <div id="toastRoot"></div>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/vendor/leaflet/leaflet.markercluster.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
