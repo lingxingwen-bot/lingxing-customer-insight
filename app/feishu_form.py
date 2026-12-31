@@ -14,7 +14,7 @@ import re
 import module_pages
 
 FORM_URL = "https://lingxing.feishu.cn/share/base/form/shrcnOspSrrMvfCXnCH1pdmYWYd"
-SUBMITTER = "黄嘉俊"
+SUBMITTER = "领星小文"
 
 ROLE_OPTIONS = ["老板", "财务", "运营", "仓管", "采购", "物流", "客服", "开发", "其他"]
 COMPETITOR_OPTIONS = [

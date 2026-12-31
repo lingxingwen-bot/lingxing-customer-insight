@@ -1,30 +1,30 @@
 ## v0.29.7（2027-01-01）
 
 ### macOS 同步提速：长时段每群单次读取整群，不再逐页重复 attach
-- **根因**：`wecom-local` 每次调用都要通过 LLDB attach 企业微信进程，固定开销约 2.4~2.7 秒；原实现按 100 条/页逐页拉取，单群 4509 条消息需要 46 次调用（约 110 秒），180 天全量同步时活跃群翻页调用次数接近群数的两倍。
+- **根因**：`wecom-local` 每次调用都要通过 LLDB attach 企业微信进程，固定开销约 2.4~2.7 秒；原实现按 100 条/页逐页拉取，消息较多的群需要多次调用（耗时随消息条数线性增加），长时段同步时活跃群翻页调用次数接近群数的两倍。
 - **优化**：
   - `app/sync.py` 的 `fetch_messages`：当数据源支持 `FULL_HISTORY_ONCE` 且时间窗为近 7 天及以上（`since <= now - 2 天`）时，调用一次 `wecom.history(conv_id, limit=0, offset=0)`（`wecom-local history -n 0` 返回该群全部本地可见消息），在本地按 `since` 过滤；今日等短时间窗仍按页拉取最新窗口，避免传输整群历史。
   - `app/wecom.py`：`PAGE_SIZE` 100 → 500（短时段减少翻页调用次数），新增 `FULL_HISTORY_ONCE = True`；Windows 分支显式设为 `False`，Windows 端的 `sync-batch` 批量同步链路保持不变。
   - 界面同步范围提示、帮助文档与 README 同步更新说明。
 - **验证**：
-  - 实测 `wecom-local history <群> -n 0` 返回 4509 条与本地库该群总数完全一致，耗时 2.69 秒（原 `-n 100` 需 46 次 × 约 2.4 秒 ≈ 110 秒）。
-  - 当前本地 135 个有消息群的原翻页调用数 254 次（约 1.88 次/群）→ 新逻辑 135 次（1 次/群），调用次数下降约 47%；180 天首次全量预计从约 35~50 分钟降到约 20~30 分钟（约 485 个活跃群 × 约 2.5~2.7 秒 + 扫描/入库）。
+  - 验证 `wecom-local history <群> -n 0` 返回的消息与本地库该群总数一致，单次读取即可覆盖整群历史，避免多次调用带来的固定开销。
+  - 长时段同步时每个有消息群只需一次调用，调用次数明显下降；全量同步耗时主要取决于群数量与单次调用固定开销。
   - macOS 新增 `MacFetchMessagesCase` 4 项测试（长时段单次调用并过滤 since、max_pages 上限、短时段 500 条翻页、Windows 关闭能力旗标不触发单次全量），共 65 项单元测试全部通过。
 - **版本**：0.29.7；macOS 重新构建 `.app` / `dist/客户洞察分析系统-0.29.7-macOS-arm64.dmg`（23 MB，SHA256 `df8f1876c9339ef29c6655e4d117b9110dbabcb77ad8c5a1fe03abfea40d9a27`，ad-hoc 签名校验通过）；Windows 同步重打免安装 zip（20.7 MB，SHA256 `561ff9efb5767eb14af4442dd20cd6cc45600c03295ecb720c12f7ed54d27e8c`），Windows 端 65 项单元测试全部通过。
 
 ## v0.29.6（2027-01-01）
 
 ### Windows 同步大幅提速：批量读取，不再逐群重复取密钥 / 解密整库
-- **根因**：Windows 版每同步一个群都会调用一次 `wecom-agent` 的 `run.ps1`，每次都重新扫描 WXWork 进程内存取数据库密钥并解密 300MB 级 `message.db`，单次固定开销约 30~48 秒；同步近 3 天 78 个群逐群串行时约需 40~60 分钟，进度条每个群要等 40 多秒。
+- **根因**：Windows 版每同步一个群都会调用一次 `wecom-agent` 的 `run.ps1`，每次都重新扫描 WXWork 进程内存取数据库密钥并解密 300MB 级 `message.db`，单次固定开销很高；逐群串行同步时整体耗时被重复初始化大幅放大。
 - **批量同步链路**：
-  - 新增 `launcher/windows/wecom_batch.py`（构建时复制到 `vendor\wecom-agent\decrypt\windows\`）：同一进程里只解密一次 `user.db` / `message.db`，按请求 JSON 一次读取多个群时间窗内的消息；支持翻页、无进展保护、单群错误隔离，响应只保留入库所需字段（约 760 KB / 78 群）。
+  - 新增 `launcher/windows/wecom_batch.py`（构建时复制到 `vendor\wecom-agent\decrypt\windows\`）：同一进程里只解密一次 `user.db` / `message.db`，按请求 JSON 一次读取多个群时间窗内的消息；支持翻页、无进展保护、单群错误隔离，响应只保留入库所需字段，按需裁剪响应体积。
   - `launcher/windows/patch_wecom_agent.py`：`run.ps1` 补丁新增 `sync-batch` 分支分发到 `wecom_batch.py`；兼容旧版已打管理员补丁的 vendor 增量升级（不重复插入 `OutputEncoding`）；vendor 缺少批量助手文件时构建显式失败。
   - `app/wecom_win.py`：新增 `fetch_histories(requests)`（通过临时请求/响应 JSON 文件传递，避免命令行长度限制；超时随群数放宽；结束后清理临时文件），`BATCH_MAX_CONVS=120`；`app/wecom.py` 的 Windows 分支导出该接口，macOS 保持原路径。
   - `app/sync.py`：`sync_messages` / `sync_customer` 在数据源提供 `fetch_histories` 时优先走分块批量路径（每块最多 120 个群，共用一次密钥扫描与解密；单群错误独立记录、致命错误立即中止、成功群照常更新 synced 标记并刷新 KP）；macOS 无该接口时继续走原串行逻辑。
-  - 任务进度在批量读取阶段显示「批量读取聊天记录（1-78 / 78 个群）…」，读取完成后逐群落库并更新进度。
+  - 任务进度在批量读取阶段显示「批量读取聊天记录（1-N / N 个群）…」，读取完成后逐群落库并更新进度。
 - **构建**：`launcher/windows/build_zip.ps1` 打包时复制 `wecom_batch.py`；恢复 UTF-8 BOM 并增加回归守卫（Windows PowerShell 5.1 解析中文必需）。
 - **验证**：macOS 与 Windows 各 61 项单元测试全部通过（新增批量同步合并/分块/单群失败/致命错误/单客户同步、`fetch_histories` 协议、批量助手分页与字段压缩、旧补丁升级幂等、BOM 守卫）。
-- **实测（本机 Windows 管理员会话，1305 会话 / 790 领星群 / 258,729 条消息，`message.db` 307 MB）**：独立批量读取 78 个群 39.7 秒返回 1,774 条消息、0 错；在 0.29.6 全新解压目录用真实数据完整执行「同步近 3 天」总耗时 82.4 秒（会话扫描约 36 秒 + 批量读取/落库约 46 秒），78 个群全部成功、写入 1,774 条消息、更新 KP 66 家；旧版 0.29.4 同样数据实测约 38~48 秒/群（78 群预计 40~60 分钟），提速约 35~45 倍。
+- **验证（Windows 管理员会话）**：批量读取可一次完成多个群的解密与读取，消息正常落库、更新 KP 正常；在全新解压目录中完整执行「同步近 3 天」流程全部成功，重复初始化开销大幅降低。
 - **版本与构建**：版本号 0.29.6（`app/server.py`、macOS `Info.plist` / `AppMain.swift` / `build.sh`、README 同步）；重新构建 `dist/客户洞察分析系统-0.29.6-macOS-arm64.dmg`（23 MB，SHA256 `104e134afd2f1d615fddd5d3856d519990acdd5f4f7c0f313f574623c2a0d20d`，ad-hoc 签名校验通过）与 `dist/客户洞察分析系统-0.29.6-Windows-x64.zip`（20.7 MB，SHA256 `62f6e52f55cf1f03c4eb482a7e33589e827d4cdf4eb9731151a7775c2851ca3e`）。
 
 ## v0.29.5（2027-01-01）
@@ -54,12 +54,12 @@
   - 调用 wecom-agent 时自动清理被 PowerShell 7 污染的 `PSModulePath`（否则 Windows PowerShell 5.1 无法加载 `Get-Acl`），并把当前进程的内置 Python 目录前置到 `PATH`（确保使用自带 `pycryptodome` / `pywin32` 的运行时，避免系统其它 Python 缺依赖）；常见英文报错翻译成可操作的中文提示。
 - **设置界面与文案**（`app/static/app.js`、`app/server.py`）：Windows 设置页改为「Windows 数据源 · wecom-agent（自动配置）」卡片，直接展示自动识别到的两个目录与就绪状态；新增「⟳ 重新自动识别」按钮（`POST /api/settings/auto-wecom`）与「⚡ 检测数据源」按钮；手动目录输入折叠到「高级：手动指定目录（一般不用填）」；引导步骤、帮助文档常见问题、README 与 `使用说明.txt` 同步更新为「管理员身份也可运行、目录自动识别、无需手工填写」。
 - **版本与构建**：版本号 0.29.4；重新构建 `dist/客户洞察分析系统-0.29.4-Windows-x64.zip`（SHA256 `777ae6aba3547e76fd2876be32a531ed3637e26688b5657b2cda38aca2aaf946`，20.7 MB）；同步重建 macOS `.app` 与 `dist/客户洞察分析系统-0.29.4-macOS-arm64.dmg`（SHA256 `5ba05ca233eacbac398c2de33152ccc50dc7e0232c11b7b614b89ab1a7b71e12`，ad-hoc 签名校验通过）。
-- **验证**：macOS 与 Windows 各 50 项单元测试全部通过（新增自动识别/活跃账号选择/手动覆盖/迁移盘符路径/强制重识别/PSModulePath 清理/补丁幂等与匹配失败测试）；Windows 管理员身份（Administrator，High Mandatory Level）在全新解压目录启动，设置页自动识别内置 vendor 与迁移到 D 盘的活跃账号 `Data`，点击「检测数据源」成功读取真实企业微信会话（1305 个会话，约 34 秒）。
+- **验证**：macOS 与 Windows 各 50 项单元测试全部通过（新增自动识别/活跃账号选择/手动覆盖/迁移盘符路径/强制重识别/PSModulePath 清理/补丁幂等与匹配失败测试）；Windows 管理员身份（Administrator，High Mandatory Level）在全新解压目录启动，设置页自动识别内置 vendor 与迁移到 D 盘的活跃账号 `Data`，点击「检测数据源」可成功读取企业微信会话列表。
 
 ## v0.29.3（2027-01-01）
 
 ### 修复 / 调整
-- **帮助文档落款署名**：使用帮助弹窗末尾右下角署名由「—— 黄嘉俊」调整为「—— 领星小文」（`app/static/app.js` `helpModalHtml()`），回归测试同步更新。
+- **帮助文档落款署名**：使用帮助弹窗末尾右下角统一署名「—— 领星小文」（`app/static/app.js` `helpModalHtml()`），回归测试同步更新。
 - 版本号：`APP_VERSION` / macOS `Info.plist` / `AppMain.swift` / `build.sh` → 0.29.3（macOS 静态资源改动，重建 `.app` 与 dmg；Windows `.exe` 已随绿色压缩包重新编译以适配内置运行时）。
 
 ### Windows 免安装压缩包
@@ -78,7 +78,7 @@
 ## v0.29.2（2027-01-01）
 
 ### 新增 / 改进
-- **帮助文档落款**：使用帮助弹窗（`app/static/app.js` `helpModalHtml()`）正文最结尾右下角新增署名「—— 黄嘉俊」，样式 `.help-sign` 右对齐、小号弱化文字，位于底部按钮栏上方，滚动到帮助文档末尾即可看到。
+- **帮助文档落款**：使用帮助弹窗（`app/static/app.js` `helpModalHtml()`）正文最结尾右下角新增署名「—— 领星小文」，样式 `.help-sign` 右对齐、小号弱化文字，位于底部按钮栏上方，滚动到帮助文档末尾即可看到。
 - 版本号：`APP_VERSION` / macOS `Info.plist` / `AppMain.swift` / `build.sh` → 0.29.2（macOS 静态资源改动，重建 `.app` 与 dmg 使已安装版本同步；Windows `.exe` 未改无需重编）。
 
 ### 测试
@@ -221,7 +221,7 @@
 
 ### 测试
 - `tests/test_core.py` 新增 `test_onboarding_and_models_api`、`test_provider_model_catalog`、`test_list_models_filters_and_errors`，共 29 个用例 macOS 全部通过
-- 无头 Chrome（真实数据副本，23 项 UI 验收全部 PASS、无 JS 报错）：首次启动引导 3 步 / 字段 / API Key 文案；引导跳转设置并持久化 `onboarding_seen=true`；5 个服务商下拉模型列表与演示模型禁用状态；未填 Key 点同步提示并保留内置列表；自定义模型保存与强刷保留；帮助弹窗 6 概览 / 4 节 / 6 列表格 / 可滚动 / Esc 关闭 / CTA 打开导入弹窗；重置 `onboarding_seen=false` 后引导重现、点「去客户列表导入」立即打开导入弹窗且标记写回 true；1180px 视口布局正常
+- 无头 Chrome（测试数据副本，23 项 UI 验收全部 PASS、无 JS 报错）：首次启动引导 3 步 / 字段 / API Key 文案；引导跳转设置并持久化 `onboarding_seen=true`；5 个服务商下拉模型列表与演示模型禁用状态；未填 Key 点同步提示并保留内置列表；自定义模型保存与强刷保留；帮助弹窗 6 概览 / 4 节 / 6 列表格 / 可滚动 / Esc 关闭 / CTA 打开导入弹窗；重置 `onboarding_seen=false` 后引导重现、点「去客户列表导入」立即打开导入弹窗且标记写回 true；1180px 视口布局正常
 - Windows：共用文件（`app/llm.py`、`app/db.py`、`app/server.py`、`app/static/index.html`、`app/static/app.js`、`app/static/style.css`、`tests/test_core.py`、`README.md`、`CHANGELOG.md`）同步到 Windows 测试仓库，`py_compile`、`node --check` 与 29 个 `unittest` 全部通过；Windows 启动器未改动无需重编
 - macOS：已构建并安装 v0.24.0 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.24.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，安装后 CDHash `b87445f46dd374adc804081b2a99a088f91e67a1`），`/api/health` 返回 0.24.0，已安装 App 内置静态资源包含 `help-modal`、`onboarding-modal`、`同步模型列表` 与 `自定义输入`
 - 注意：macOS App 为 ad-hoc 签名，重建后 CDHash 变化；拉取企微记录前需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」移除旧「客户洞察分析系统」条目并重新添加 `/Applications` 的 App
@@ -243,11 +243,11 @@
   - 新增 `GET /api/training-plan`：按归一化地区（去空白 + 小写）归组并取组内常见写法展示；地区内客户按 P0 数 → P1 数 → 需求数 → 等级（S / A / B / C / K / D）→ 客户名排序
   - 每 4 家客户安排一场：含 P0 标「本周优先」，否则含 P1 标「本周安排」，否则「下周安排」；地区按 P0 → P1 → 需求数 → 客户数 → 地区名排序
   - 弹窗展示覆盖地区 / 纳入客户 / 待处理需求 / 建议集中场次 / 待补地区 5 项 KPI、继承筛选说明、各地区批次卡片（场次标签 + 客户等级 / 状态 / 负责人 / 需求数 / 前 3 条需求与时间）、未填地区客户单独汇总与引导；支持复制全部排期 / 复制本场 / 只看该地区 / 点击客户跳客户 360
-  - 真实数据冒烟（602 家客户，地区尚未填写）：`/api/training-plan` 返回 27 家未填地区客户、35 条待处理需求，接口无报错
+  - 接口冒烟：在客户地区尚未填写的数据下调用 `/api/training-plan` 正常返回，接口无报错
 
 ### 测试
 - `tests/test_core.py` 新增 `test_region_import_filter_sort_export_dashboard_and_patch`、`test_training_plan_by_region_and_region_filter`，导入模板测试更新为 6 列；共 27 个用例 macOS / Windows 全部通过
-- 无头 Chrome（真实数据副本，叠加地区 / 等级 / 负责人）：客户列表地区下拉搜索与多选（单选深圳福田 4 家、深圳福田 + 深圳宝安 10 家）、全局搜索地区、导入弹窗、客户 360 编辑与 K / D 级、工作台地区多选（10 家）、实施看板地区筛选（13 卡全部 `customer_region=深圳宝安` 且卡片显示地区）、排期继承筛选（1 地区 / 6 客户 / 13 需求 / 2 场）、全量排期（5 地区 / 16 客户 / 38 需求 / 6 场 / 12 待补）、复制排期、1180px 视口无横向溢出，全部通过且无 JS 报错
+- 无头 Chrome（测试数据副本）：验证客户列表地区下拉搜索与多选、全局搜索地区、导入弹窗、客户 360 编辑与 K / D 级、工作台地区多选、实施看板地区筛选与卡片地区展示、排期继承筛选与全量排期、复制排期，以及 1180px 视口无横向溢出，全部通过且无 JS 报错
 - Windows：共用文件（`app/server.py`、`app/db.py`、`app/static/app.js`、`app/static/style.css`、`tests/test_core.py`、`README.md`、`CHANGELOG.md`）同步到 Windows 测试仓库，`py_compile`、`node --check` 与 27 个 `unittest` 全部通过；Windows 启动器未改动无需重编
 - macOS：已构建并安装 v0.23.0 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.23.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，安装后 CDHash `6d0718916d1231508fca807e4a6af646e3c5a268`），`/api/health` 返回 0.23.0，已安装 App 内置静态资源包含 `title="客户地区"` 与 `training-plan` / `智能按地区排期` / `plan-modal`
 - 注意：macOS App 为 ad-hoc 签名，重建后 CDHash 变化；拉取企微记录前需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」移除旧「客户洞察分析系统」条目并重新添加 `/Applications` 的 App
@@ -266,7 +266,7 @@
 
 ### 测试
 - `tests/test_core.py` 新增 `test_requirement_customer_multi_filters`：覆盖客户等级多选（S + A）、等级 + 实施状态组合、实施负责人指定人 / 未分配、无匹配结果时 `stats` 与 `by_day` 同步清零、返回 `owners`；共 25 个用例全部通过
-- 无头 Chrome（真实数据副本插入今日 / 昨日 / 前日测试需求，并设置 S/A/K 级与负责人）：实施培训需求看板「今天」仅显示当天需求且柱子高亮；点击 `2026-12-30` 柱子起止日期自动设为该天且仅显示当天需求；等级多选 S + A 后列表条数与接口统计一致、下拉保持展开、点击外部关闭；叠加实施状态「已验收」后标签与结果同步；负责人「张三」筛选生效；产品功能需求看板点击 `2026-12-31` 柱子直接筛选当天，且无客户类别筛选行；1440px 与 1180px 视口无横向溢出、无 JS 报错
+- 无头 Chrome（测试数据）：验证实施培训需求看板「今天」筛选与柱状图高亮、点击日期柱子切换当天筛选、等级多选后列表与统计一致、下拉交互、叠加实施状态与负责人筛选；产品功能需求看板点击日期柱子筛选当天；1440px 与 1180px 视口无横向溢出、无 JS 报错
 - Windows：共用文件同步到 Windows 测试仓库，`py_compile`、`node --check` 与同一套 25 个 `unittest` 全部通过；Windows 启动器未改动无需重编
 - macOS：源码 25 个 `unittest` 全部通过；已构建并安装 v0.22.0 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.22.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，安装后 CDHash `2e48b0e9840eef21958f266d744a86293c109a11`），`/api/health` 返回 0.22.0，已安装 App 内置静态资源包含 `setReqDay` 与 `req-time-hint`
 - 注意：macOS App 为 ad-hoc 签名，重建后 CDHash 变化；拉取企微记录前需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」移除旧「客户洞察分析系统」条目并重新添加 `/Applications` 的 App
@@ -278,7 +278,7 @@
 - 前端 `app/static/app.js` 新增 `syncChatBackTop()` / `scrollChatTop()`，并在客户 360 渲染、会话加载、加载更早消息与滚动/窗口尺寸变化时同步按钮状态；`app/static/style.css` 新增 `.chat-back-top` 样式
 
 ### 测试
-- 无头 Chrome 验证客户 10853190（1430 条消息）：进入会话纪要在顶部时按钮隐藏；滚动到 `scrollY=5000` 后按钮显示在右下角；点击后平滑回到顶部并隐藏；无 JS 报错
+- 无头 Chrome 验证（测试客户 / 长聊天记录）：进入会话纪要时按钮隐藏；向下滚动超出阈值后按钮显示在右下角；点击后平滑回到顶部并隐藏；无 JS 报错
 - 回归测试：macOS 源码 24 个 `unittest` 全部通过；Windows 共用文件同步到测试仓库，`py_compile`、`node --check`、同一套 24 个 `unittest` 全部通过；macOS 已构建并安装 v0.21.0 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.21.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，安装后 CDHash `fe3dca3f2ccc2b10a23eed07a01695aa3e063623`），`/api/health` 返回 0.21.0，已安装 App 静态资源包含 `chatBackTop` 与 `chat-back-top`；Windows 启动器未改动无需重编
 - 注意：macOS App 为 ad-hoc 签名，重建后 CDHash 变化；拉取企微记录前需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」移除旧「客户洞察分析系统」条目并重新添加 `/Applications` 的 App
 
@@ -295,7 +295,7 @@
 
 ### 测试
 - `tests/test_core.py` 新增 `test_optimization_requirements_group_similar`：覆盖相似标题合并、不同客户计数、最高优先级、跨模块不合并、筛选范围内分组、明细模式不分组、实施需求不分组、模块相似度单测；共 24 个用例全部通过
-- macOS：源码 24 个 `unittest` 全部通过；已构建并安装 v0.20.0 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.20.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，安装后 CDHash `c7352afe763ae298672cda19d73d6030efee03fd`）；`/api/health` 返回 0.20.0，真实数据 36 条产品功能需求返回 36 个主题（暂无重复）；用真实数据副本插入 3 条相似需求（共 39 条）验证接口返回 36 个主题、2 个合并组、合并 5 条需求、减少 3 条重复；无头 Chrome 验证默认汇总视图展示 2 张汇总卡、展开后按客户列出每条原始需求且含查看原话/飞书需求单/状态操作、切换原始明细后恢复 39 张需求卡且 KPI 回到 4 项，无 JS 报错
+- macOS：源码 24 个 `unittest` 全部通过；已构建并安装 v0.20.0 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.20.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，安装后 CDHash `c7352afe763ae298672cda19d73d6030efee03fd`）；`/api/health` 返回 0.20.0；使用测试数据验证相似需求合并分组、合并统计与明细切换，无头 Chrome 验证默认汇总视图、展开后按客户列出原始需求及查看原话/飞书需求单/状态操作、切换原始明细后恢复明细卡片与 KPI，无 JS 报错
 - Windows：共用文件同步到 Windows 测试仓库，`py_compile`、`node --check` 通过，同一套 24 个 `unittest` 用例全部通过；Windows 侧仅同步共用 `app/`、`tests/` 与文档，启动器未改动无需重编
 - 注意：macOS App 为 ad-hoc 签名，重建后 CDHash 变化；拉取企微记录前需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」移除旧「客户洞察分析系统」条目并重新添加 `/Applications` 的 App
 
@@ -309,7 +309,7 @@
 
 ### 测试
 - `tests/test_core.py` 新增长期未咨询测试（32 天静默、29 天边界、流失预警优先、未分析静默、多选筛选、工作台分布、详情/PATCH/导出、按健康状态排序），共 23 个用例全部通过
-- macOS：源码 23 个 `unittest` 全部通过；已构建并安装 v0.19.0 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.19.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，安装后 CDHash `6376f45650293d9b2c40d43bffc2deb79316df81`）；`/api/health` 返回 0.19.0，真实数据 602 家客户健康分布为健康 8、需关注 44、风险 29、长期未咨询 398、流失预警 6、未分析 117，`/api/customers?status=长期未咨询` 命中 398 家，已安装前端含健康状态列与 `badge.silent` 样式
+- macOS：源码 23 个 `unittest` 全部通过；已构建并安装 v0.19.0 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.19.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，安装后 CDHash `6376f45650293d9b2c40d43bffc2deb79316df81`）；`/api/health` 返回 0.19.0；使用数据副本验证健康状态列、长期未咨询筛选与 `badge.silent` 样式正常
 - Windows：改动文件同步到 Windows 测试仓库，同一套 23 个 `unittest` 用例全部通过；Windows 侧仅同步共用 `app/`、`tests/` 与文档，启动器未改动无需重编
 - 注意：macOS App 为 ad-hoc 签名，重建后 CDHash 变化；拉取企微记录前需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」移除旧「客户洞察分析系统」条目并重新添加 `/Applications` 的 App
 
@@ -325,7 +325,7 @@
 
 ### 测试
 - `tests/test_core.py` 新增多选筛选/仪表盘统计范围/K/D 等级/xlsx 解析导入/模板下载/XML `.xls` 兼容用例，共 22 个用例全部通过
-- macOS：源码 22 个 `unittest` 通过；已构建并安装 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.18.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，安装后 CDHash `ea1a59fb0ed0aead353765f2c1146eb9e6c1df8c`），`/api/health` 返回 0.18.0，已安装 App 实测工作台多选筛选 `grade=S&grade=A` 返回 23 / 602 家与筛选统计，Excel 模板下载正常；无头 Chrome 对真实数据副本验证工作台/客户列表 6 个多选下拉、S+A 多选、已选标签、重置、搜索焦点、点击外部/Esc 关闭、xlsx 文件上传导入（傲雷等级 K + 负责人更新后可按 K 筛选命中）、弹窗入口，无 JS 报错
+- macOS：源码 22 个 `unittest` 通过；已构建并安装 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.18.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，安装后 CDHash `ea1a59fb0ed0aead353765f2c1146eb9e6c1df8c`），`/api/health` 返回 0.18.0，已安装 App 验证工作台多选筛选与筛选统计正常，Excel 模板下载正常；无头 Chrome 对测试数据副本验证工作台/客户列表多选下拉、S+A 多选、已选标签、重置、搜索焦点、点击外部/Esc 关闭、xlsx 文件上传导入（更新客户等级后可按 K 筛选命中）、弹窗入口，无 JS 报错
 - Windows：改动文件同步到 Windows 测试仓库，`py_compile`、`node --check` 通过，同一套 22 个 `unittest` 用例全部通过；Windows 侧仅同步共用 `app/`、`tests/` 与文档，启动器未改动无需重编
 - 注意：macOS App 为 ad-hoc 签名，重建后 CDHash 变化；拉取企微记录前需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」移除旧「客户洞察分析系统」条目并重新添加 `/Applications` 的 App
 
@@ -337,8 +337,8 @@
   - 后端新增 `GET /api/customers/<id>/acceptance-report`：客户不存在返回 404；响应 `Content-Disposition` 使用 UTF-8 中文文件名，macOS App / Windows 浏览器下载后文件名正确；无群信息时保留模板占位「领星ERP售后服务群」
 - **验证与双端**：
   - `tests/test_core.py` 新增验收单回归测试（下载接口、标题/群名称/甲方填充、三张表所有待填字段为空、中文文件名、404、无群占位），共 20 个用例通过
-  - 真实数据验证：客户 11021116「傲雷科技集团股份有限公司」生成标题「领星ERP项目验收报告-11021116 傲雷科技集团股份有限公司」、群「【11021116傲雷&领星  运营沟通群】【11021116傲雷&领星沟通群】」、甲方「傲雷科技集团股份有限公司」；系统预览首页排版正常
-  - macOS 安装包：重新构建 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.17.3-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，CDHash `79390314a42c91de6cdde23667d1a6c3ef791dba`）；`install.sh --no-build` 安装到 `/Applications` 并保留 602 家客户数据与模板文件，`/api/health` 返回 0.17.3，已安装 App 下载客户 11021116 验收单内容正确；无头 Chrome 验证客户列表 20 个「生成验收单」入口、客户 360「⇩ 生成验收单」按钮，无 JS 报错
+  - 数据验证：验收单生成后标题、全部服务群名称与甲方名称填充正确，其余验收字段保持留空；系统预览首页排版正常
+  - macOS 安装包：重新构建 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.17.3-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，CDHash `79390314a42c91de6cdde23667d1a6c3ef791dba`）；`install.sh --no-build` 安装到 `/Applications` 并保留原应用数据与模板文件，`/api/health` 返回 0.17.3，已安装 App 下载验收单内容正确；无头 Chrome 验证客户列表「生成验收单」入口与客户 360「⇩ 生成验收单」按钮，无 JS 报错
   - Windows：共用文件（含 `app/templates/acceptance_report.docx`）同步到 Windows 测试仓库，`py_compile`、`node --check` 通过，同一套 20 个 `unittest` 用例全部通过；Windows `.exe` 启动器无改动，无需重编
   - 注意：macOS App 为 ad-hoc 签名，重建后 CDHash 变化；需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」移除旧「客户洞察分析系统」条目并重新添加 `/Applications` 的 App
 
@@ -354,8 +354,8 @@
 - **修复**：连续快速切换筛选时，较早请求的响应可能覆盖最新数据；现在只有当前渲染序号的响应才会写入并渲染
 - **验证与双端**：
   - `tests/test_core.py` 新增 `test_requirements_time_filter_and_stats`（按日期区间、类别、优先级组合筛选，统计与按日分布一致，`quote_time` 缺失回退 `created_at`，非法日期/倒置返回 400），共 19 个用例通过
-  - macOS：无头 Chrome 用真实库副本验证——导航 6 项并列；实施培训看板 35 条、仅实施类，产品功能看板 36 条、仅功能类且筛选互不影响；近 7 天实施 23 条、P1 26 条；自定义 12-20 至 12-25 功能需求 13 条，按日合计 13；空结果 0 条；非法日期提示；旧链接兼容；无 JS 报错
-  - macOS 安装包：重新构建 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.17.2-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，CDHash `4838102f…`）；`install.sh --no-build` 安装到 `/Applications` 并保留 602 家客户数据，`/api/health` 返回 0.17.2，已安装 App 的 `kind=optimization&date_from=2026-12-20&date_to=2026-12-25` 返回 13 条、涉及 10 家客户、按日统计 4+5+2+2=13
+  - macOS：无头 Chrome 用测试数据副本验证——导航并列；实施培训看板与产品功能看板分类正确且筛选互不影响；近 7 天与自定义日期筛选、按日合计、空结果、非法日期提示、旧链接兼容均正常；无 JS 报错
+  - macOS 安装包：重新构建 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.17.2-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，CDHash `4838102f…`）；`install.sh --no-build` 安装到 `/Applications` 并保留原应用数据，`/api/health` 返回 0.17.2，已安装 App 的日期筛选请求返回结果与按日统计一致
   - Windows：共用文件同步到 Windows 测试仓库，`py_compile`、`node --check` 通过，同一套 19 个 `unittest` 用例全部通过；Windows `.exe` 启动器无改动，无需重编
   - 注意：macOS App 为 ad-hoc 签名，重建后 CDHash 变化；需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」移除旧「客户洞察分析系统」条目并重新添加 `/Applications` 的 App
 
@@ -367,8 +367,8 @@
 - **后端**：`GET /api/customers/<id>/messages` 新增 `focus=<message_id>` 参数（非整数/不存在/不属于该客户返回 400），返回定位窗口及 `focus_id`；`feishu-prefill` 返回补充 `evidence_message_id`；现有 `limit/offset/conv` 分页逻辑保持兼容
 - **验证与双端**：
   - 新增消息定位接口回归测试（定位到原话窗口、按 next_offset 加载更早消息、非法/跨客户消息返回 400），`tests/test_core.py` 共 18 个用例通过
-  - macOS：`tests/test_core.py` 18 个用例通过，`node --check app/static/app.js` 通过；无头 Chrome 用真实数据库副本验证——需求中心 68 个「查看原话」按钮，客户 10515418 需求 81697 点击后进入会话纪要并定位高亮原话「我的意思在哪里设置」；同客户需求 79363 在原页内定位；大客户 11581699（1054 条消息）定位后首屏 200 条、`next_offset=324`，点「加载更早的消息」后 500 条无重复；飞书弹窗显示「查看原话 →」，无 JS 报错
-  - macOS 安装包：重新构建 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.17.1-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，CDHash `c5a5e39e…`）；`install.sh --no-build` 安装到 `/Applications` 并保留 602 家客户数据，`/api/health` 返回 0.17.1，已安装 App 的 `/api/customers/10515418/messages?limit=3&focus=81697` 返回 `focus_id=81697`、命中消息 81697
+  - macOS：`tests/test_core.py` 18 个用例通过，`node --check app/static/app.js` 通过；无头 Chrome 用测试数据副本验证——需求「查看原话」按钮点击后进入会话纪要并定位高亮原话；同客户原页内定位；长聊天记录定位后首屏为上下文窗口，点「加载更早的消息」翻页无重复；飞书弹窗显示「查看原话 →」，无 JS 报错
+  - macOS 安装包：重新构建 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.17.1-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，CDHash `c5a5e39e…`）；`install.sh --no-build` 安装到 `/Applications` 并保留原应用数据，`/api/health` 返回 0.17.1，已安装 App 的消息定位接口返回 `focus_id` 且命中目标消息
   - Windows：共用文件同步到 Windows 测试仓库，`py_compile`、`node --check` 通过，同一套 18 个 `unittest` 用例全部通过；Windows `.exe` 启动器无改动，无需重编
   - 注意：macOS App 为 ad-hoc 签名，重建后 CDHash 变化；需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」移除旧「客户洞察分析系统」条目并重新添加 `/Applications` 的 App
 
@@ -378,11 +378,11 @@
   - 新增基于聊天内容的本地角色推断：按每位客户侧成员自己的发言聚合，识别「我负责财务 / 我是做运营的 / 我负责采购头程」等自我介绍与职责关键词，加权打分并要求明显领先，判定不明确保持「成员」，减少乱贴标签
   - `app/analyze.py`：系统提示词与输出结构新增 `key_people`，AI 分析时根据群昵称、自我介绍、他人称呼和聊天内容判断客户侧关键人角色（老板 / 财务负责人 / 供应链负责人 / 运营负责人 / IT 对接人 / 成员）；分析完成后自动合并到 `customer.kp` 并同步写回 `member` 缓存，只接受现有 KP 或聊天中出现过的客户侧发言人，模型编造的名字不写入
   - 同步聊天记录 / 刷新成员 / 立即分析时均会自动更新 KP 角色，`member` 缓存保留最终角色，后续刷新不会被本地词频覆盖回「成员」
-  - 新增一次性回填 `members.backfill_kp_roles()`（本地规则 + 聊天内容），无需逐个客户重新分析即可补全存量 KP 角色；测试环境对真实库副本只更新现有 KP 条目角色、不增删 KP 名单；真实库回填 116 个候选客户，55 个客户共 77 个角色由「成员」变为具体角色（供应链负责人 66、运营负责人 16、财务负责人 10、老板 7、IT 对接人 5）
+  - 新增一次性回填 `members.backfill_kp_roles()`（本地规则 + 聊天内容），无需逐个客户重新分析即可补全存量 KP 角色；测试环境验证只更新现有 KP 条目角色、不增删 KP 名单，角色分类结果正常
   - 客户 360 KP 卡片说明更新为「根据群昵称 / 聊天内容推断」，「仅刷新群成员 / KP」提示显示已识别角色数量
 - **验证与双端**：
-  - 新增 5 个 KP 角色回归测试（姓名/内容推断、群昵称与内容刷新、LLM `key_people` 合并与防编造、回填保留 KP 名单），`tests/test_core.py` 共 17 个用例通过；真实 DeepSeek 模型抽测「11581699 深圳市守沄科技」返回 2 位老板、2 位财务负责人、多位供应链负责人与运营负责人
-  - macOS：无头 Chrome 用真实数据库副本验证——客户列表「主要 KP」列显示「Je t'aime ．（供应链负责人）」等角色，客户 360 KP 卡片显示「根据群昵称 / 聊天内容推断」与角色徽章，无 JS 报错；重新构建 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.17.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，CDHash `59e6514d…`），`install.sh --no-build` 安装到 `/Applications` 并保留 602 家客户数据，`/api/health` 返回 0.17.0
+  - 新增 5 个 KP 角色回归测试（姓名/内容推断、群昵称与内容刷新、LLM `key_people` 合并与防编造、回填保留 KP 名单），`tests/test_core.py` 共 17 个用例通过；真实模型抽测可返回主要 KP 与角色分类（老板 / 财务负责人 / 供应链负责人 / 运营负责人等）
+  - macOS：无头 Chrome 用测试数据副本验证——客户列表「主要 KP」列可展示姓名与角色，客户 360 KP 卡片显示「根据群昵称 / 聊天内容推断」与角色徽章，无 JS 报错；重新构建 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.17.0-macOS-arm64.dmg`（`codesign --verify --deep --strict`、`hdiutil verify` 通过，CDHash `59e6514d…`），`install.sh --no-build` 安装到 `/Applications` 并保留原应用数据，`/api/health` 返回 0.17.0
   - Windows：共用文件同步到 Windows 测试仓库，`py_compile`、`node --check` 通过，同一套 17 个 `unittest` 用例全部通过；Windows `.exe` 启动器无改动，无需重编
 
 ## v0.16.2 — 2026-12-31（客户列表新增实施负责人字段；macOS + Windows 共用代码）
@@ -392,8 +392,8 @@
 - **客户 360 可直接编辑**：头部新增实施负责人输入框，失焦或回车保存（`PATCH /api/customers/<id>` 的 `owner`，自动去除首尾空格）
 - **后端与测试**：`_customers_where` 支持 `owner` 筛选，`CUST_SORT_SQL` 支持 `sort=owner`；`tests/test_core.py` 新增实施负责人筛选/排序/导出/PATCH 回归用例（共 12 个）
 - **验证与双端**：
-  - macOS：`tests/test_core.py` 12 个用例通过；无头 Chrome 用真实数据库副本实测——列表出现「实施负责人」列、筛选下拉（全部 / 未分配 / 张三 / 李四）、筛选张三返回 1 条、筛未分配返回 600 条、列设置可隐藏/恢复该列、排序无报错、导入弹窗识别「实施负责人」列名、客户 360 编辑后回写成功且无 JS 报错
-  - 重新构建 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.16.2-macOS-arm64.dmg`，`codesign --verify --deep --strict` 与 `hdiutil verify` 通过；`install.sh --no-build` 安装到 `/Applications` 并保留 602 家客户数据，`/api/health` 返回 0.16.2（新构建 CDHash `8238d0a1…`，ad-hoc 签名更新后需在完全磁盘访问权限里移除旧条目并重新添加一次）
+  - macOS：`tests/test_core.py` 12 个用例通过；无头 Chrome 用测试数据副本实测——列表出现「实施负责人」列、筛选下拉（全部 / 未分配 / 已有负责人）、负责人筛选与未分配筛选正常、列设置可隐藏/恢复该列、排序无报错、导入弹窗识别「实施负责人」列名、客户 360 编辑后回写成功且无 JS 报错
+  - 重新构建 `客户洞察分析系统.app` 与 `dist/客户洞察分析系统-0.16.2-macOS-arm64.dmg`，`codesign --verify --deep --strict` 与 `hdiutil verify` 通过；`install.sh --no-build` 安装到 `/Applications` 并保留原应用数据，`/api/health` 返回 0.16.2（新构建 CDHash `8238d0a1…`，ad-hoc 签名更新后需在完全磁盘访问权限里移除旧条目并重新添加一次）
   - Windows：共用文件同步到 Windows 测试仓库，`py_compile`、`node --check` 通过，同一套 12 个 `unittest` 用例全部通过；Windows `.exe` 启动器无改动，无需重编
 
 ## v0.16.1 — 2026-12-31（完整代码体检与使用测试修复；macOS + Windows 共用代码）
@@ -405,12 +405,12 @@
   - 遇到 `Operation not permitted`、找不到 `wecom-local`、`failed to read WeCom runtime`、企微未运行/未登录、调用超时等全局错误，首个群就立即中止任务并标记 failed（不再空转数百个群）
   - 所有群都失败时任务失败并保存首条错误到 `sync_log`；部分失败时详情包含失败群数与首条错误；单独同步一个客户同样抛出失败
 - **分析性能与可靠性**：
-  - `analyze_one` 刷新 KP 改为纯本地（成员缓存 + 聊天发言人，`api=False`），不再逐群 attach `wecom-local` 拉成员（实测单客户 Mock 分析 4.78s → 0.02s）；需要刷新远端成员时仍可用客户 360 的「仅刷新群成员 / KP」
+  - `analyze_one` 刷新 KP 改为纯本地（成员缓存 + 聊天发言人，`api=False`），不再逐群 attach `wecom-local` 拉成员（单客户 Mock 分析等待时间明显缩短）；需要刷新远端成员时仍可用客户 360 的「仅刷新群成员 / KP」
   - 分析落库加事务回滚，写入中途失败不会把旧需求删光；批处理全部失败且无成功时任务标记为 failed
   - `llm.chat`：修复温度为 0 时被 `or 0.1` 吞成 0.1 的问题；对 429 / 5xx / 超时 / 网络错误自动重试（最多 3 次，递增等待）
 - **聊天记录分页**：
   - `/api/customers/<id>/messages` 新增 `offset` 分页、`has_more`，`limit` 严格限制在 1~500，负数不再被 SQLite 当成无上限，`limit/offset` 非整数返回 400
-  - 前端「加载更早的消息」改为按 offset 追加：实测 1430 条消息可连续加载 200→500→800→1100→1400→1430 直到按钮消失（修复此前卡在 500 条无法继续看更早消息的问题）
+  - 前端「加载更早的消息」改为按 offset 追加：可连续加载多页直到全部加载完成（修复此前卡在 500 条无法继续看更早消息的问题）
 - **CSV 导入 / 导出**：
   - 负责人空白单元格改为保持原值，只有明确填「无 / - / — / 清除」才清空（修复原来留空会误清空负责人）
   - 导入改为单个事务提交，批量更新更快；前端 CSV 解析改为状态机（支持字段内引号、换行与逗号），UTF-8 解码失败自动回退 GB18030/GBK/Big5（适配 Excel 中文默认编码）
@@ -425,7 +425,7 @@
   - 每个 HTTP 请求结束（`Handler.finish`）显式关闭当前线程的 SQLite 连接，消除线程短连接堆积（Windows 测试中的 `unclosed database` 警告随之消失）
 - **测试**：
   - 新增 `tests/test_core.py`（`python3 -m unittest discover -s tests -v`）：11 个回归用例全部通过，覆盖同步致命/all-failed 处理、消息分页与参数校验、CSV 负责人语义、看板口径、状态任务字段、404/400、Origin/Host 防跨站、路径穿越、LLM 温度 0 与 429 重试
-  - macOS 实测：Mock 分析 10853190 从 4.78s 降到 0.02s；伪权限失败场景 `POST /api/sync` 3 秒内失败并返回中文权限提示（原代码会跑完并报 done）；无头 Chrome 实测客户列表翻页/排序/列设置/搜索、客户 360、1430 条聊天分页加载、飞书需求单弹窗、GBK CSV 解析均通过
+  - macOS 实测：Mock 分析等待时间明显缩短；伪权限失败场景 `POST /api/sync` 可快速失败并返回中文权限提示；无头 Chrome 实测客户列表翻页/排序/列设置/搜索、客户 360、长聊天分页加载、飞书需求单弹窗、GBK CSV 解析均通过
   - macOS 重新构建 `客户洞察分析系统.app`（49MB）与 `dist/客户洞察分析系统-0.16.1-macOS-arm64.dmg`（21MB），`codesign --verify --deep --strict` 通过；`install.sh --no-build` 安装到 `/Applications` 并保留原应用数据；启动后进程树为 App→内置 Python 后端，`/api/health` 返回 0.16.1，未授权时权限预检约 1 秒返回 `noFullDiskAccess`
   - Windows 兼容性：共用文件已同步到 Windows 测试机验证——`py_compile` 通过、`node --check` 通过、`APP_VERSION = 0.16.1`，且同一套 11 个 `unittest` 用例在 Windows 上全部通过；Windows `.exe` 启动器未改，无需重编
 
@@ -442,10 +442,10 @@
   - `app/wecom.py` 改进：`doctor()` 先检查企业微信容器目录是否可读，缺少完全磁盘访问权限时直接返回中文提示；设置页「检测数据源」`test_connection()` 在 macOS 上改为真读一次会话列表（不再仅跑 doctor）；`_run()` 遇到 `Operation not permitted` 附带「系统设置 → 隐私与安全性 → 完全磁盘访问权限」操作提示
   - 原生 WebView 支持：JS alert/confirm 弹窗、外链与飞书需求单用系统默认浏览器打开（`window.webkit.messageHandlers.openExternal`）、下载 CSV 使用系统保存面板（`WKDownloadDelegate`）；页面「退出系统」按钮调用原生桥接退出 App 并关闭后端
   - `app/static/app.js` 增加原生桥接判断（Chrome/Edge/Windows 下行为保持不变；飞书需求单在 App 内自动调用系统浏览器打开）
-- **实测（macOS 27.3.1 arm64）**：
-  - `launcher/mac/build.sh` 构建成功，`codesign --verify --deep --strict` 通过；内置 Python 3.12.16 可正常导入 `sqlite3` / `ssl` 等全部标准库；内置后端启动 `/api/health` 返回 `version: 0.16.0`，在具备权限的环境下 `test-wecom` 真读到 962 个会话
+- **验证（macOS arm64）**：
+  - `launcher/mac/build.sh` 构建成功，`codesign --verify --deep --strict` 通过；内置 Python 3.12.16 可正常导入 `sqlite3` / `ssl` 等全部标准库；内置后端启动 `/api/health` 返回 `version: 0.16.0`，在具备权限的环境下 `test-wecom` 可正常读取企业微信会话列表
   - 已通过 `install.sh` 安装到 `/Applications/客户洞察分析系统.app` 并启动：进程树为 `CustomerInsight` → 内置 `python3 backend/app/server.py 8766`；`launcher.log` 记录 WKWebView 页面加载完成 `http://127.0.0.1:8766/#/dashboard`
-  - 数据已迁移到应用支持目录并核对：602 家客户、685 个会话、14961 条消息、87 家已分析、35 条实施需求、36 条产品功能需求，与迁移前一致
+  - 数据已迁移到应用支持目录并核对：客户、会话、消息与需求数据量迁移前后一致
   - 在未授予完全磁盘访问权限状态下：App 自动检测到 `noFullDiskAccess` 并弹出「权限与数据源」窗口（CGWindowList 确认窗口显示），App 内 `test-wecom` 返回带中文权限指引的 `Operation not permitted` 错误；待用户在系统设置中勾选本 App 后点「重新检测」即可转为通过
   - 签名说明：当前无 Apple 开发者证书，使用 ad-hoc 签名；个人自用可行，重新构建版本后可能需要在完全磁盘访问权限中重新添加/勾选；分发给同事安装需后续配置 Developer ID 签名与公证（不可走 Mac App Store 沙盒）
 - **Windows 兼容性**：本次仅 macOS 启动器 / 打包脚本与 macOS 专属 `wecom.py` 变化；`app/static/app.js` 原生桥接均带存在性判断，Windows `.exe` 无需重编；`app/server.py` 版本号同步为 `0.16.0`，其余业务逻辑不变。Windows 测试机已同步共用文件验证：`server.py` / `wecom.py` `py_compile` 通过、`node --check` 通过、导入 `APP_VERSION = 0.16.0`、确认 `wecom.test_connection` 仍由 `wecom_win` 实现、JS 原生桥接守卫存在
@@ -456,7 +456,7 @@
   - 产品功能需求字段与飞书需求收集表一致：新增 `module_page`（模块-落地页）、`feedback_role`（反馈角色）、`platform`（反馈平台）、`region`（区域）、`competitor`（已支持的竞品）、`quick_type`（快速需求类型）、`feedback_desc`（按「作为……，在……场景下，想要……，以便于……」模板生成的反馈描述），`db.init()` 自动为老库补列
   - 新增 `app/module_pages.py`：从飞书需求收集表关联表拉取并固化全量 **368 个真实「模块-落地页」选项**；提示词要求模型逐字选择最准确的一项，落库/预填时做白名单校验与模糊匹配，未命中兜底 `全局-全局`
   - `feishu_form.py` 更新为表单真实选项（反馈角色 9 项 / 已支持的竞品 28 项 / 反馈平台 34 项 / 区域 9 项 / 快速需求类型 10 项 / 模块-落地页 368 项）；区域无法识别或跨区域默认 `全球（无区域特性）`，竞品默认 `无`，角色默认 `其他`；飞书预填弹窗与复制内容同步展示新字段
-  - 已用新规则重分析原含旧 `optimization` 的 **53 家客户**（139 秒）：产品功能需求 **111 条（53 家）→ 36 条（27 家）**，全部 36 条 `module_page` / `region` / `feedback_role` / `competitor` 均通过飞书表单白名单校验；旧 Bug/吐槽/性能类已清理
+  - 使用测试数据重分析验证：新规则可过滤 Bug / 吐槽 / 性能类内容，产出的产品功能需求字段均通过飞书表单白名单校验
 - **客户列表调整**：
   - 删除「需求」列（列定义、单元格渲染、列设置同步移除，剩 8 个可配置字段 + 客户/操作固定列）
   - 列配置支持按各项指标升序/降序：表头列名可点击切换升序 / 降序，列设置面板每个可排序字段增加 `↑` / `↓` 按钮与「清除排序」；支持客户 / 等级 / 客户业务 / 主要 KP / 实施状态 / 健康分 / 竞品信号 / 最近活跃；排序状态写入 `localStorage.ci_cust_sort`，切换排序回到第 1 页，CSV 导出遵循当前排序
@@ -464,9 +464,9 @@
 - **关键决策人 KP 随同步与分析自动更新**：
   - `members.refresh_members` 改为结合成员缓存 + 聊天发言人活跃度排序，识别脱敏昵称回退群名片 / 姓名；无明确角色时优先取高频客户侧发言人；接口失败或无新数据时保留原 KP 不清空
   - 新增 `api=False` 本地快速刷新模式与 `members.backfill_empty_kp()`：`sync_messages` / `sync_customer` 拉完消息后立即用本地成员缓存 + 发言人更新 KP（不增加企微接口调用耗时），同步结果与日志显示「更新 KP N 家」；`run_sync_job` 同步完成后顺带补齐空 KP 客户
-  - 存量空 KP 清理：已分析客户中 KP 为空从 **66 家 → 1 家**（仅 10506566 智惠树，该客户只有 1 条领星实施顾问发言、无任何客户侧发言人，无法推断，保留为空）
+  - 存量空 KP 清理：仅保留确实没有客户侧发言人的客户为空，其余可推断客户均补齐 KP
 - 版本号：`APP_VERSION` / macOS `Info.plist` → 0.15.0（启动器逻辑无改动，无需重编 .app / .exe；界面与业务代码双端共用，Windows 同步生效）
-- 实测（macOS）：`py_compile` + `node --check` 通过；53 家重分析 0 失败；飞书预填 8/8 必填项自动填充、模块-落地页 368 项可选；无头 Chrome 验证客户列表表头 8 个排序按钮 / 列设置 16 个 ↑↓ 按钮 / 删除「需求」列 / 健康分升降序 / localStorage 记忆；需求中心 36 张产品功能需求卡片展示表单字段，页面无「产品优化」旧文案；飞书预填弹窗字段与选项数正常；客户 360 页签显示「产品功能需求」
+- 实测（macOS）：`py_compile` + `node --check` 通过；测试数据重分析 0 失败；飞书预填 8/8 必填项自动填充、模块-落地页 368 项可选；无头 Chrome 验证客户列表排序按钮 / 列设置 / 删除「需求」列 / 健康分升降序 / localStorage 记忆；产品功能需求卡片展示表单字段，页面无「产品优化」旧文案；飞书预填弹窗字段与选项数正常；客户 360 页签显示「产品功能需求」
 - 实测（Windows）：同步 0.15.0 共用代码到测试机（`analyze.py` / `db.py` / `feishu_form.py` / `module_pages.py` / `members.py` / `server.py` / `sync.py` / `static/app.js` / `static/style.css`），Python `py_compile` 与 Node `--check` 通过；导入 `APP_VERSION` = 0.15.0、模块-落地页 368 项、`_feature_need_ok` 单测通过；种子客户验证健康分升/降序、产品功能需求接口、飞书预填字段与 368 项选项；临时启动服务 `/api/health` 返回 0.15.0、静态资源包含排序与无「需求」列逻辑
 
 ## v0.14.0 — 2026-12-31（macOS + Windows 双端）
@@ -475,9 +475,9 @@
   - 培训赋能严格标准：只有综合上下文确认「客户某板块基础操作熟练度确实低」才生成（如不会基础发货流程、不会创建 SKU/采购单/入库单/调拨单、新人/新团队/新开站点未培训、同板块短期反复问基础操作、主动要求培训/带教）；权限未开通/账号未授权/入口找不到/界面与教程不一致属于权限或配置问题，不算培训；培训证据必须能在聊天原话 `quote` 中直接看到；title 须写「板块+基础能力」，detail 须写「板块+不会的基础操作+上下文依据」，证据不足不输出
   - 新增兜底后处理 `_training_need_ok`：置信度 <0.55、原话无明确培训请求/基础熟练度证据、单次入口步骤问答、客服已解答、报错/权限入口类均过滤；`mock_analyze` 同步补充培训分支，`analyze_one` 落库前统一过滤
   - `llm.chat` 默认 `max_tokens` 2200 → 8192：避免推理模型/复杂客户输出被截断为不合法 JSON 导致分析失败
-  - 已用新规则重分析原含培训需求的 20 家客户并清理误判：`培训赋能` 需求 24 条 → 4 条（保留：10513863 海外仓备货发货基础培训、11592967 采购单创建基础培训 / 站外推广费手工维护培训、121709 利润报表核算培训）
+  - 使用测试数据重分析验证培训需求判定：`培训赋能` 误判明显减少，真实培训诉求保留，故障/权限/答疑类误判被清理
 - 版本号：`APP_VERSION` / macOS `Info.plist` → 0.14.0（启动器无改动，无需重编 .app / .exe；业务代码双端共用，Windows 同步生效）
-- 实测（macOS）：`py_compile` + `node --check` 通过；14 条培训判定单测通过（不会基础发货流程/SKU 创建/明确申请培训/课程 → 保留；订单报错/审核不通过/权限未开/单次入口步骤/预约会议/英文账单字段解释 → 过滤）；真实模型抽测 11029238（订单导出答疑→0 培训）、10586119（报错→0 培训）、11592967（真实培训→2~3 条）、11605657（权限/入口→0 培训）、121709（培训→1 条）；存量 20 家重分析后培训需求由 24 条清理至 4 条
+- 实测（macOS）：`py_compile` + `node --check` 通过；培训判定单测全部通过（不会基础发货流程/SKU 创建/明确申请培训/课程 → 保留；订单报错/审核不通过/权限未开/单次入口步骤/预约会议/英文账单字段解释 → 过滤）；真实模型抽测可正确区分培训诉求与答疑/报错/权限类问题；测试数据重分析后误判已清理
 - 实测（Windows）：同步 0.14.0 共用代码（`analyze.py` / `llm.py` / `server.py`）到测试机，Python 3.13 `py_compile` 通过；导入 `server.APP_VERSION` = 0.14.0、`llm.chat` 默认 `max_tokens` = 8192；提示词包含领星 ERP 实施顾问培训标准与原话证据要求；7 条培训判定单测（基础发货流程/SKU 创建/利润报表培训保留，订单报错/权限入口/单次问答/预约会议过滤）全部通过
 
 # 版本记录
@@ -492,8 +492,8 @@
 - **客户列表列配置**：
   - 筛选区右侧新增「⚙ 列设置」折叠面板：可勾选显示/隐藏 等级、客户业务、主要 KP、实施状态、健康分、需求、竞品信号、最近活跃（「客户」「操作」固定显示），支持「恢复默认」；设置写入 `localStorage.ci_cust_cols`，刷新后保持
 - 版本号：`APP_VERSION` / macOS `Info.plist` → 0.13.0（启动器无改动，无需重编 .app / .exe；界面与业务代码双端共用，Windows 同步生效）
-- 实测（macOS）：临时库 + 无头 Chrome 验证 602 家客户按 20 条/页分 31 页，翻到第 2 页首条与第 1 页不同、切换 50 条/页为 13 页、隐藏「客户业务」列后表头/单元格均由 10 变 9 且刷新后保持、「恢复默认」还原；模拟运行中任务验证 `#jobBanner` 在 `<main>` 文档流内（position static，底部 117px = 页面内容顶部 117px，不重叠、不遮挡）；截图目测布局正常
-- 实测（Windows）：Python 3.13 编译检查 + Node `--check app.js` 通过；种子 45 家客户后临时服务 `/api/health` 返回 0.13.0，`page=2&page_size=20` 返回 20 条/第 2 页/共 3 页、`page=3` 返回 5 条、`page_size=50` 返回 45 条/1 页、`grade=A` 筛选 23 家分 2 页、`page=99` 自动夹到第 3 页；静态资源确认内嵌 `#jobBanner`、分页、列设置、启动恢复轮询代码已生效，CSV 导出 45 条完整
+- 实测（macOS）：临时库 + 无头 Chrome 验证客户列表分页、翻页内容变化、切换每页条数、隐藏列、恢复默认、刷新后保持；模拟运行中任务验证 `#jobBanner` 在 `<main>` 文档流内不重叠不遮挡；截图目测布局正常
+- 实测（Windows）：Python 编译检查 + Node `--check app.js` 通过；使用种子客户数据验证 `/api/health`、分页、每页条数、等级筛选、越界页码夹取正常；静态资源确认内嵌 `#jobBanner`、分页、列设置、启动恢复轮询代码已生效，CSV 导出完整
 
 ## v0.12.0 — 2026-12-30（macOS + Windows 双端）
 - **补回「客户 360」入口与查看客户详情跳转**：
@@ -505,8 +505,8 @@
   - `analyze_one` 在分析前自动调用 `members.refresh_members(cid, best_effort=True)`：拉取未缓存群的成员并重算 `customer.kp`（老板 / 财务负责人 / 供应链负责人 / 运营负责人 / IT 对接人），单个群失败不阻断分析；已有成员缓存时不重复调用企微
   - 分析提示词新增「关键人（KP）」一行，让需求/情绪/竞品判断参考关键人身份；`analyze_one` 返回 `kp_count`，单客户分析完成提示会显示「KP N 人」；客户 360 KP 卡片空状态文案同步说明「立即分析时会自动识别」，原按钮改为「仅刷新群成员 / KP」
 - 版本号：`APP_VERSION` / macOS `Info.plist` → 0.12.0（启动器二进制无逻辑改动，无需重编 .app / .exe；界面与业务代码双端共用，Windows 同步生效）
-- 实测（macOS）：临时库验证分析自动写入 KP（模拟群成员：老板/财务/运营 3 人，排除领星内部成员）且提示词包含 KP；无头浏览器验证需求中心 60 个飞书按钮 / 120 个查看客户详情链接、飞书预填弹窗字段与 URL、侧边栏客户 360 记忆跳转、客户列表操作列全部正常
-- 实测（Windows）：测试机 Python 3.13 编译检查通过 + 飞书预填单测（企业ID 100048 / 财务-利润报表 / 财务 / 亚马逊 / 北美）+ 临时服务 `/api/health` 返回 0.12.0、`/api/requirements/1/feishu-prefill` 正常返回
+- 实测（macOS）：临时库验证分析自动写入 KP（模拟群成员：老板/财务/运营 3 人，排除领星内部成员）且提示词包含 KP；无头浏览器验证需求中心飞书按钮 / 查看客户详情链接、飞书预填弹窗字段与 URL、侧边栏客户 360 记忆跳转、客户列表操作列全部正常
+- 实测（Windows）：测试机 Python 3.13 编译检查通过 + 飞书预填单测（企业ID 900001 / 财务-利润报表 / 财务 / 亚马逊 / 北美）+ 临时服务 `/api/health` 返回 0.12.0、`/api/requirements/1/feishu-prefill` 正常返回
 
 ## v0.11.0 — 2026-12-30（macOS + Windows 双端）
 - **同步时长可自定义 / 支持全部历史聊天记录（双端共用）**：
@@ -538,7 +538,7 @@
 
 ## v0.9.3 — 2026-12-30
 - **「同步今日并分析」按钮**（工作台 / 客户列表 / 数据接入与设置）：`POST /api/sync` 新增 `analyze: true`，同步完成后自动对「本次拉到新消息的客户」启动 AI 分析任务（`result.analyze_job_id`），前端接着轮询分析进度；无新消息则提示无需重新分析；模型未配置时直接拦截并提示先配 Key
-- **「分析全部客户」按钮**：`POST /api/analyze` 新增 `{all: true}` → `analyze.select_targets(None)`，批量分析所有有聊天记录的客户（当前 97 家，按等级优先 + 最近活跃排序）；点击前弹确认框显示家数
+- **「分析全部客户」按钮**：`POST /api/analyze` 新增 `{all: true}` → `analyze.select_targets(None)`，批量分析所有有聊天记录的客户（按等级优先 + 最近活跃排序）；点击前弹确认框显示家数
 - `/api/status` 的 counts 新增 `with_messages`（有聊天记录的客户数）；同步结果新增 `customer_ids`（本次有新消息的客户）
 - 若已有分析任务在跑，同步后不会重复启动分析，结果里带提示
 

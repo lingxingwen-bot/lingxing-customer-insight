@@ -448,8 +448,8 @@ svg text{font-family:"Noto Sans SC","DM Sans",sans-serif}
         <div class="sync-meta">wecom-local · 上次同步 6 分钟前</div>
       </div>
       <div class="side-user">
-        <div class="avatar">黄</div>
-        <div><b>黄嘉俊</b><span>实施顾问 · 六组</span></div>
+        <div class="avatar">文</div>
+        <div><b>领星小文</b><span>实施顾问</span></div>
       </div>
     </div>
   </aside>
@@ -460,7 +460,7 @@ svg text{font-family:"Noto Sans SC","DM Sans",sans-serif}
         <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>搜索客户、需求、原话…</span><kbd>⌘ K</kbd></div>
         <div class="range">近 30 天 <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
         <button class="bell" aria-label="通知"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><i></i></button>
-        <div class="avatar">黄</div>
+        <div class="avatar">文</div>
       </div>
     </header>
     <div class="view" id="view"></div>
@@ -546,37 +546,37 @@ function statusBadge(s){
    1. DATA (synthetic demo data)
 ============================================================ */
 const CUSTOMERS = [
-  { id:'CUS-1001', name:'深圳市星耀跨境科技有限公司', ab:'星耀', color:'#E8871E', grade:'S',
+  { id:'CUS-1001', name:'深圳市星海跨境科技有限公司', ab:'星海', color:'#E8871E', grade:'S',
     platforms:['Amazon','Walmart'], logistics:['FBA','海外仓'], sites:'北美 · 欧洲', category:'3C 配件', modules:['订单', '库存', 'FBA', '广告', '财务', '报表'],
-    owner:'黄嘉俊', stage:'已验收', health:58, status:'风险', senti:44, needs:4, comp:'店小秘 · L2',
+    owner:'小文', stage:'已验收', health:58, status:'风险', senti:44, needs:4, comp:'店小秘 · L2',
     kp:'陈建国（老板）', trend:[72,70,68,66,63,60,62,58,55,52,48,44] },
   { id:'CUS-1002', name:'广州蓝鲸家居用品有限公司', ab:'蓝鲸', color:'#3B7DD8', grade:'A',
     platforms:['Amazon','TikTok Shop'], logistics:['FBA','FBM'], sites:'北美', category:'家居用品', modules:['订单', '库存', 'FBA', '广告'],
-    owner:'黄嘉俊', stage:'实施中', health:82, status:'健康', senti:78, needs:1, comp:'—',
+    owner:'小文', stage:'实施中', health:82, status:'健康', senti:78, needs:1, comp:'—',
     kp:'周海涛（老板）', trend:[70,72,74,73,76,78,77,80,79,81,80,78] },
   { id:'CUS-1003', name:'义乌市晨光饰品有限公司', ab:'晨光', color:'#2BA49A', grade:'B',
     platforms:['Amazon','Temu'], logistics:['FBM','三方仓'], sites:'日本', category:'饰品', modules:['订单', '采购', '库存', '财务'],
-    owner:'黄嘉俊', stage:'实施中', health:74, status:'需关注', senti:62, needs:3, comp:'—',
+    owner:'小文', stage:'实施中', health:74, status:'需关注', senti:62, needs:3, comp:'—',
     kp:'金敏（运营负责人）', trend:[65,64,62,60,61,63,64,62,60,59,61,62] },
   { id:'CUS-1004', name:'东莞极光电子科技有限公司', ab:'极光', color:'#5B6FF0', grade:'S',
     platforms:['Amazon','独立站'], logistics:['FBA','海外仓'], sites:'全站点', category:'消费电子', modules:['订单', '库存', 'FBA', '广告', '财务', '报表'],
-    owner:'黄嘉俊', stage:'已验收', health:91, status:'健康', senti:88, needs:0, comp:'—',
+    owner:'小文', stage:'已验收', health:91, status:'健康', senti:88, needs:0, comp:'—',
     kp:'梁志远（老板）', trend:[80,82,84,83,85,86,88,87,89,90,89,88] },
   { id:'CUS-1005', name:'泉州海丝供应链有限公司', ab:'海丝', color:'#D9534F', grade:'A',
     platforms:['Walmart','Amazon'], logistics:['三方仓','FBA'], sites:'北美', category:'鞋服', modules:['订单', '采购', '库存', 'FBA', '财务'],
-    owner:'黄嘉俊', stage:'已验收', health:41, status:'流失预警', senti:31, needs:4, comp:'马帮 · L4',
+    owner:'小文', stage:'已验收', health:41, status:'流失预警', senti:31, needs:4, comp:'马帮 · L4',
     kp:'吴国平（老板）', trend:[62,60,58,55,52,50,46,44,40,36,34,31] },
   { id:'CUS-1006', name:'杭州云栖户外用品有限公司', ab:'云栖', color:'#3E9E6B', grade:'A',
     platforms:['Amazon'], logistics:['FBA'], sites:'北美', category:'户外用品', modules:['订单', '采购', '库存', 'FBA'],
-    owner:'黄嘉俊', stage:'实施中', health:66, status:'需关注', senti:52, needs:2, comp:'通途 · L2',
+    owner:'小文', stage:'实施中', health:66, status:'需关注', senti:52, needs:2, comp:'通途 · L2',
     kp:'沈嘉怡（供应链）', trend:[68,66,65,63,62,60,58,56,58,55,54,52] },
   { id:'CUS-1007', name:'深圳前海智联科技有限公司', ab:'智联', color:'#8B5CF6', grade:'B',
     platforms:['TikTok Shop','Shopee'], logistics:['自发货'], sites:'东南亚', category:'3C 配件', modules:['订单', '库存', '广告'],
-    owner:'黄嘉俊', stage:'实施中', health:85, status:'健康', senti:76, needs:1, comp:'—',
+    owner:'小文', stage:'实施中', health:85, status:'健康', senti:76, needs:1, comp:'—',
     kp:'何俊（运营负责人）', trend:[70,72,73,74,75,74,76,77,76,78,77,76] },
   { id:'CUS-1008', name:'厦门鹭岛服饰有限公司', ab:'鹭岛', color:'#64748B', grade:'C',
     platforms:['Amazon'], logistics:['FBM'], sites:'北美', category:'服饰', modules:['订单', '库存', '财务'],
-    owner:'黄嘉俊', stage:'实施中', health:76, status:'需关注', senti:60, needs:1, comp:'—',
+    owner:'小文', stage:'实施中', health:76, status:'需关注', senti:60, needs:1, comp:'—',
     kp:'蔡文静（财务负责人）', trend:[64,63,62,61,63,64,63,62,61,60,60,60] }
 ];
 
@@ -671,7 +671,7 @@ function reqFormUrl(){
     ['已支持的竞品','无'],
     ['反馈平台','亚马逊'],
     ['区域','北美'],
-    ['提交人','黄嘉俊']
+    ['提交人','小文']
   ];
   return base + '?' + f.map(x=>'prefill_' + encodeURIComponent(x[0]) + '=' + encodeURIComponent(x[1])).join('&');
 }
@@ -748,7 +748,7 @@ function vDesign(){
     <div class="hero-card">
       <div class="hc-top"><span>今日预警</span><span>12-30</span></div>
       <div class="hc-item"><b>泉州海丝供应链 · A级</b><span>L4 竞品流失信号 · 老板提到换系统</span></div>
-      <div class="hc-item"><b>深圳市星耀跨境 · S级</b><span>关键 KP 连续 2 天负面情绪</span></div>
+      <div class="hc-item"><b>深圳市星海跨境 · S级</b><span>关键 KP 连续 2 天负面情绪</span></div>
       <div class="hc-item"><b>杭州云栖户外 · A级</b><span>负面占比 43% · 美国站授权 2 天未解决</span></div>
     </div>
   </div>
@@ -910,7 +910,7 @@ function vModules(){
     </div>
     <div class="grid g12" style="margin-top:16px">
       <div class="card c12">
-        <div class="card-h"><h3>示例 · 从一句群聊到一张需求卡</h3><span class="cap">12-30 10:42 · 星耀跨境服务群</span></div>
+        <div class="card-h"><h3>示例 · 从一句群聊到一张需求卡</h3><span class="cap">12-30 10:42 · 星海跨境服务群</span></div>
         <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
           <div style="flex:1;min-width:260px">
             <div style="font-size:11px;color:var(--ink3);margin-bottom:4px">原话</div>
@@ -1114,7 +1114,7 @@ function vModules(){
       ${[
         ['每日群聊摘要','今天群里聊了什么：议题、结论、待办与未决事项，3 分钟读完。'],
         ['客户周报','一页看清本周健康变化、关键事件与下周计划，可一键分享。'],
-        ['AI 追问问答','RAG 检索：'+"「星耀最近在抱怨什么？」"+' → 直接回答并附原话引用。'],
+        ['AI 追问问答','RAG 检索：'+"「星海最近在抱怨什么？」"+' → 直接回答并附原话引用。'],
         ['全局搜索','跨客户、跨群搜原话、需求与信号，找回任何一条线索。'],
         ['推送','每日 08:30 晨报 + P0 预警实时推送（企微 / 飞书）。'],
         ['权限与审计','顾问只看自己跟进的客户；操作留痕，敏感信息脱敏。']
@@ -1355,7 +1355,7 @@ function vArchitecture(){
           <li>只读当前登录的企微桌面端账号可见的数据</li>
           <li>v0.1.1 无 contacts；成员信息来自群成员</li>
           <li>LLDB 读取，建议低频批量同步（30 分钟）</li>
-          <li>官方验证到企微 5.0.8；本机 5.0.16 实测核心命令可用</li>
+          <li>已兼容企业微信 5.x 核心命令</li>
         </ul>
       </div>
     </div>
@@ -1379,8 +1379,8 @@ function vArchitecture(){
 function vDeploy(){
   const wizard = [
     ['01','环境自检','已完成','green','检查系统版本（macOS 13+ / Windows 10+）、企业微信桌面版是否安装并已登录、磁盘权限；自动跑一次 wecom-local doctor。','macOS 首次需在「隐私与安全性 → 完全磁盘访问」勾选本应用'],
-    ['02','连接本机企微','已完成','green','安装包已带 wecom-local v0.1.1 sidecar，无需另装；点「检测连接」读取本机会话列表。','发现 962 个会话 · 登录账号 黄嘉俊（六组）'],
-    ['03','识别客户','待确认','amber','扫描群名 → 678 个领星群 → 按 ID 合并成 86 家客户，2 组待确认合并。','预览客户列表 · 处理待确认 →'],
+    ['02','连接本机企微','已完成','green','安装包已带 wecom-local v0.1.1 sidecar，无需另装；点「检测连接」读取本机会话列表。','发现 320 个会话 · 登录账号 当前实施顾问'],
+    ['03','识别客户','待确认','amber','扫描群名 → 120 个领星群 → 按 ID 合并成 32 家客户，2 组待确认合并。','预览客户列表 · 处理待确认 →'],
     ['04','配置模型 API','待配置','indigo','选提供商（豆包 / DeepSeek / OpenAI / 通义千问 / 自定义），填 Base URL、API Key，点「测试连接」。','可先跳过；不配模型也能采集与做规则分析'],
     ['05','立即同步','待开始','gray','拉取 86 个客户群的今日消息（并发 8 路），进入分析队列。','S 级先跑（约 1 分钟）· 其余夜间分批']
   ];
@@ -1543,13 +1543,13 @@ function vDeploy(){
 function vFields(){
   const srcPill = s => s==='群名解析' ? '<span class="badge teal">群名解析</span>' : s==='用户导入' ? '<span class="badge gray">用户导入</span>' : s==='自动生成' ? '<span class="badge violet">自动生成</span>' : '<span class="badge indigo">自动 + 确认</span>';
   const groupRows = [
-    ['901113 深圳市星耀跨境科技有限公司&amp;领星ERP服务群','901113','深圳市星耀跨境科技有限公司','服务群','blue','→ 客户 901113 · 新建'],
-    ['领星ERP-901113 星耀跨境-财务群','901113','星耀跨境','财务群','violet','→ 同 ID · 并入 901113'],
-    ['【星耀】901113 领星软件-供应链群','901113','星耀','供应链群','teal','→ 同 ID · 并入 901113'],
-    ['158787 星球实业&amp;领星软件服务群','158787','星球实业','服务群','blue','→ 客户 158787 · 新建']
+    ['900001 深圳市星海跨境科技有限公司&amp;领星ERP服务群','900001','深圳市星海跨境科技有限公司','服务群','blue','→ 客户 900001 · 新建'],
+    ['领星ERP-900001 星海跨境-财务群','900001','星海跨境','财务群','violet','→ 同 ID · 并入 900001'],
+    ['【星海】900001 领星软件-供应链群','900001','星海','供应链群','teal','→ 同 ID · 并入 900001'],
+    ['900002 星云实业&amp;领星软件服务群','900002','星云实业','服务群','blue','→ 客户 900002 · 新建']
   ];
   const rules = [
-    ['1','圈候选群','群名命中词库（领星 / 领星ERP / 领星软件 / 领星跨境 / LX…，可在设置里维护），且不是全员内部群（群名含「领星内部 / 实施部 / 六组」等直接排除）。'],
+    ['1','圈候选群','群名命中词库（领星 / 领星ERP / 领星软件 / 领星跨境 / LX…，可在设置里维护），且不是全员内部群（群名含「领星内部 / 实施部 / 实施部」等直接排除）。'],
     ['2','抽客户 ID','正则 (?&lt;!\\d)(\\d{6,8})(?!\\d) 取最靠前的 6–8 位数字；年份（2026）、规格（100×200）、电话号码不取。没抽到 → 标「无 ID 群」进待确认。'],
     ['3','切出公司名','去掉 ID 和修饰词（领星 / 领星ERP / 领星软件 / ERP / 服务群 / 实施群 / 项目群 / 交付群 / 对接群）及 &amp; - _ × 【】 等分隔符，剩下的就是公司名。'],
     ['4','归一化后比对','全角转半角、英文统一小写、繁转简、去多余空格后再比较；展示仍保留群名里的原始写法。'],
@@ -1558,10 +1558,10 @@ function vFields(){
   ];
   const rows = [
     ['客户身份 · 群名解析自动生成', null, null, null],
-    ['客户ID','文本 · 主键','群名解析','群名里的 6–8 位数字，如 901113；同 ID 多群合并为同一客户；无 ID 的群进待确认'],
-    ['客户名称','文本','群名解析','群名去掉 ID / 领星 / 群类型后的公司名，如「深圳市星耀跨境科技有限公司」；多群取最完整写法'],
+    ['客户ID','文本 · 主键','群名解析','群名里的 6–8 位数字，如 900001；同 ID 多群合并为同一客户；无 ID 的群进待确认'],
+    ['客户名称','文本','群名解析','群名去掉 ID / 领星 / 群类型后的公司名，如「深圳市星海跨境科技有限公司」；多群取最完整写法'],
     ['客户等级','枚举 S/A/B/C','用户导入','默认 B，顾问赋级或导入覆盖；S 战略 · A 重点 · B 常规 · C 长尾'],
-    ['客户别名','列表','群名解析','群名里出现的其他写法：「星耀跨境」「星耀」'],
+    ['客户别名','列表','群名解析','群名里出现的其他写法：「星海跨境」「星海」'],
     ['业务特征 · 消息自动生成', null, null, null],
     ['平台','多选','自动生成','亚马逊 / Walmart / TikTok Shop / Shoppe / 独立站…'],
     ['配送方式','多选','自动生成','FBA / FBM / 三方仓 / 海外仓 / 自发货 / 头程'],
@@ -1621,10 +1621,10 @@ function vFields(){
     </div>
     <div class="card flat" style="margin-top:12px;border-left:3px solid #0E9F8E">
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-        <div class="c-ava" style="width:44px;height:44px;border-radius:13px;font-size:15px;background:#E8871E">星耀</div>
+        <div class="c-ava" style="width:44px;height:44px;border-radius:13px;font-size:15px;background:#E8871E">星海</div>
         <div style="flex:1;min-width:240px">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">深圳市星耀跨境科技有限公司</b><span class="badge teal">客户ID 901113</span><span class="badge gray">待赋级</span></div>
-          <div style="font-size:12px;color:var(--ink3);margin-top:3px">自动合并 3 个群 · 去重成员 18 人 · 别名：星耀跨境 / 星耀</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">深圳市星海跨境科技有限公司</b><span class="badge teal">客户ID 900001</span><span class="badge gray">待赋级</span></div>
+          <div style="font-size:12px;color:var(--ink3);margin-top:3px">自动合并 3 个群 · 去重成员 18 人 · 别名：星海跨境 / 星海</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><span class="chip blue">服务群 · 12 人</span><span class="chip violet">财务群 · 5 人</span><span class="chip teal">供应链群 · 4 人</span></div>
         </div>
         <button class="btn sm">拆分群</button><button class="btn sm">改名</button>
@@ -1660,13 +1660,13 @@ function vFields(){
         <div class="card-h"><h3>待确认队列</h3><span class="badge amber">2 组待确认</span></div>
         <div class="kcard">
           <div class="k-top"><span class="chip amber">无 ID 群</span><span class="badge gray">相似度 87%</span></div>
-          <b style="font-size:12.5px">【星耀】财务对接群（群名无数字）</b>
-          <div class="k-meta"><span>建议并入 901113 星耀跨境</span><span>成员重合 9/12</span></div>
+          <b style="font-size:12.5px">【星海】财务对接群（群名无数字）</b>
+          <div class="k-meta"><span>建议并入 900001 星海跨境</span><span>成员重合 9/12</span></div>
           <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm primary">合并</button><button class="btn sm">忽略</button></div>
         </div>
         <div class="kcard" style="margin-top:10px">
           <div class="k-top"><span class="chip red">同名不同 ID</span><span class="badge gray">待定</span></div>
-          <b style="font-size:12.5px">10437456 星球实业 &amp; 158787 星球实业</b>
+          <b style="font-size:12.5px">900003 星云实业 &amp; 900002 星云实业</b>
           <div class="k-meta"><span>两个 ID · 名称一样</span><span>成员重合 0</span></div>
           <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm">不是同一家 · 保留两个</button><button class="btn sm primary">是同一家 · 合并</button></div>
         </div>
@@ -1720,15 +1720,15 @@ function vFields(){
     <div class="sec-head"><span class="sec-no">06</span><h2>客户档案卡 · 示例</h2><p>以上各字段在界面上的最终呈现</p></div>
     <div class="card">
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-        <div class="c-ava" style="width:48px;height:48px;border-radius:14px;font-size:16px;background:#E8871E">星耀</div>
+        <div class="c-ava" style="width:48px;height:48px;border-radius:14px;font-size:16px;background:#E8871E">星海</div>
         <div style="flex:1;min-width:220px">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <b style="font-size:17px">深圳市星耀跨境科技有限公司</b>
+            <b style="font-size:17px">深圳市星海跨境科技有限公司</b>
             <span class="grade S" style="width:26px;height:26px;font-size:13px;border-radius:8px">S</span>
             <span class="badge green">已验收</span>
             <span class="badge red">风险 · 58 分</span>
           </div>
-          <div style="font-size:12px;color:var(--ink3);margin-top:3px">客户ID 901113 · 所属顾问 黄嘉俊 · 合作 14 个月 · 关联服务群 3 个（18 人）</div>
+          <div style="font-size:12px;color:var(--ink3);margin-top:3px">客户ID 900001 · 所属顾问 小文 · 合作 14 个月 · 关联服务群 3 个（18 人）</div>
         </div>
         <div class="head-actions"><button class="btn sm">生成周报</button><button class="btn sm primary">发起跟进</button></div>
       </div>
@@ -1983,7 +1983,7 @@ function vEnhance(){
         <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-top:6px">飞书妙记接入<br>英文消息支持<br>企微卡片推送<br>权限与审计</div>
       </div>
     </div>
-    <div class="note" style="margin-top:12px">口径统一：客户列表标注「原型演示 8 条样本」，与「86 家客户」的目标口径区分开。</div>
+    <div class="note" style="margin-top:12px">口径统一：客户列表标注「原型演示 8 条样本」，与「32 家客户」的目标口径区分开。</div>
   </div>
   `;
 }
@@ -2002,13 +2002,13 @@ function vDashboard(){
   const alertIco = '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>';
   const risk = [
     ['CUS-1005','泉州海丝供应链有限公司','海丝','#D9534F','A',41,'流失预警','L4 竞品信号 · 老板提到换系统'],
-    ['CUS-1001','深圳市星耀跨境科技有限公司','星耀','#E8871E','S',58,'风险','KP 连续负面 · 竞品对比 L2'],
+    ['CUS-1001','深圳市星海跨境科技有限公司','星海','#E8871E','S',58,'风险','KP 连续负面 · 竞品对比 L2'],
     ['CUS-1006','杭州云栖户外用品有限公司','云栖','#3E9E6B','A',66,'需关注','负面占比 43% · 需求逾期 2 天'],
     ['CUS-1003','义乌市晨光饰品有限公司','晨光','#2BA49A','B',74,'需关注','3 个需求待处理 · 情绪走弱']
   ];
   const feeds = [
     ['#E5484D','泉州海丝供应链','出现「退费 / 换系统」流失信号','P0 · 12-29 16:20'],
-    ['#E5484D','深圳星耀跨境','财务负责人连续 2 天负面情绪','P0 · 12-30 10:42'],
+    ['#E5484D','深圳星海跨境','财务负责人连续 2 天负面情绪','P0 · 12-30 10:42'],
     ['#F59E0B','杭州云栖户外','连续 2 天负面占比 > 40%','P1 · 12-29'],
     ['#94A3B8','厦门鹭岛服饰','群聊 7 天无互动（沉默预警）','P2 · 12-30']
   ];
@@ -2042,7 +2042,7 @@ function vDashboard(){
       ${lineChart({series:[{values:SENTI_30, color:'#4C6FFF'}], labels:D30, h:236, yMin:20, yMax:100, labelEvery:5, pid:'senti', mark:{index:25, value:58, text:'12-26 低点 58', color:'#E5484D', anchor:'middle'}})}
     </div>
     <div class="card c4">
-      <div class="card-h"><h3>客户健康分布</h3><span class="cap">86 家客户</span></div>
+      <div class="card-h"><h3>客户健康分布</h3><span class="cap">32 家客户</span></div>
       <div style="display:flex;align-items:center;gap:22px;flex-wrap:wrap;justify-content:center;padding-top:6px">
         ${donut([{v:62,c:'#12B76A'},{v:17,c:'#F59E0B'},{v:5,c:'#F97316'},{v:2,c:'#E5484D'}], {size:168, stroke:20, center:'86', sub:'客户总数'})}
         <div class="legend" style="flex:1;min-width:128px">
@@ -2087,7 +2087,7 @@ function vDashboard(){
 
   <div class="grid g12" style="margin-top:16px">
     <div class="card c7">
-      <div class="card-h"><h3>风险客户 · 需优先跟进</h3><a href="#/customers" class="more">全部 86 家 →</a></div>
+      <div class="card-h"><h3>风险客户 · 需优先跟进</h3><a href="#/customers" class="more">全部 32 家 →</a></div>
       <div class="tbl-wrap">
         <table class="tbl">
           <thead><tr><th>客户</th><th>等级</th><th>健康分</th><th>主要风险信号</th></tr></thead>
@@ -2176,7 +2176,7 @@ function vCustomers(){
     <div>
       <div class="eyebrow">界面原型 · 02</div>
       <h1>客户列表</h1>
-      <p class="sub">86 家客户的健康、情绪、需求与竞品信号一屏尽览（原型演示 8 条样本）。</p>
+      <p class="sub">32 家客户的健康、情绪、需求与竞品信号一屏尽览（原型演示 8 条样本）。</p>
     </div>
     <div class="head-actions">
       <button class="btn" onclick="openImportModal()">⇪ 导入实施状态</button>
@@ -2187,7 +2187,7 @@ function vCustomers(){
   <div class="card tight" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
     <span class="badge teal">群名解析</span>
     <b style="font-size:13px">客户列表来自本机企微群</b>
-    <span style="font-size:12px;color:var(--ink2)">扫描 962 个会话 → 命中 678 个领星群 → 按 ID 合并为 86 家客户（同 ID 多群自动合并）</span>
+    <span style="font-size:12px;color:var(--ink2)">扫描 320 个会话 → 命中 120 个领星群 → 按 ID 合并为 32 家客户（同 ID 多群自动合并）</span>
     <span class="badge amber">待确认 2</span>
     <span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm">⟳ 重新扫描群名</button><button class="btn sm soft">查看待确认</button></span>
   </div>
@@ -2279,7 +2279,7 @@ function vCustomer(){
         <div class="kv"><span>反馈平台</span><b>亚马逊</b></div>
         <div class="kv"><span>区域</span><b>北美</b></div>
         <div class="kv"><span>已支持的竞品</span><b>无</b></div>
-        <div class="kv"><span>提交人</span><b>黄嘉俊</b></div>
+        <div class="kv"><span>提交人</span><b>小文</b></div>
       </div>
       <div style="font-size:11.5px;color:var(--ink3);line-height:1.7;margin-top:8px">反馈描述：作为财务负责人，在核算单个 SKU 利润的场景下，想要利润报表按 SKU 维度拆分广告费，以便于看清每个 SKU 的真实利润。<br>未预填：快速需求类型（选填）、反馈附件（飞书不支持链接预填，系统已备好证据包）、售前客户编号（已上线客户不填）。<br>预填值已按表单实际选项校准：企业ID、模块-落地页为关联记录（须命中记录名，如 100048、财务-利润报表）；反馈角色、反馈平台、区域为单选（财务 / 亚马逊 / 北美）。<br><b style="color:#B45309">当前为原型演示数据，正式使用时自动替换为客户真实信息。</b></div>
       <div class="modal-actions">
@@ -2306,11 +2306,11 @@ function vCustomer(){
   const cLabels = ['12-01','12-04','12-07','12-10','12-13','12-16','12-19','12-22','12-25','12-27','12-29','12-30'];
   const chatMsgs = [
     {t:'10:42', n:'李晓红', role:'财务负责人', av:'李', c:'#3B5BDB', me:false, text:'我们美国站授权好像过期了，今天能帮忙重新弄一下吗？', tag:['blue','需求证据 · 基础配置 P0']},
-    {t:'10:43', n:'黄嘉俊', role:'实施顾问', av:'黄', c:'#4C6FFF', me:true, text:'收到，我马上重配一下美国站店铺授权，今天 12:00 前给到。', tag:null},
+    {t:'10:43', n:'小文', role:'实施顾问', av:'文', c:'#4C6FFF', me:true, text:'收到，我马上重配一下美国站店铺授权，今天 12:00 前给到。', tag:null},
     {t:'10:48', n:'陈建国', role:'老板', av:'陈', c:'#E8871E', me:false, text:'这个授权问题都两天了，影响我们出单了。', tag:['red','情绪 · 负面 · 不满 4']},
     {t:'11:02', n:'王强', role:'供应链负责人', av:'王', c:'#0E9F8E', me:false, text:'我们的 SKU 有颜色规格，期初库存模板能不能加两列？', tag:['violet','需求证据 · 数据初始化']},
     {t:'11:05', n:'李晓红', role:'财务负责人', av:'李', c:'#3B5BDB', me:false, text:'我看店小秘可以直接拉亚马逊广告数据，咱们这边可以吗？', tag:['amber','竞品信号 · L2 对比 · 店小秘']},
-    {t:'14:20', n:'黄嘉俊', role:'实施顾问', av:'黄', c:'#4C6FFF', me:true, text:'美国站授权已重配完成，麻烦确认一下后台能不能正常拉单。', tag:null},
+    {t:'14:20', n:'小文', role:'实施顾问', av:'文', c:'#4C6FFF', me:true, text:'美国站授权已重配完成，麻烦确认一下后台能不能正常拉单。', tag:null},
     {t:'12-27 10:16', n:'李晓红', role:'财务负责人', av:'李', c:'#3B5BDB', me:false, text:'广告费只按店铺分摊，看不出单个 SKU 的真实利润，利润报表能按 SKU 拆吗？', tag:['violet','优化需求证据 · 财务']}
   ];
   let tabBody = '';
@@ -2394,8 +2394,8 @@ function vCustomer(){
         </div>
         <div class="divider"></div>
         <div style="font-size:11.5px;color:var(--ink3);margin-bottom:6px">关联服务群</div>
-        <div class="kv"><span>星耀跨境&amp;领星ERP服务群</span><b>21 人 · 最近 18:27</b></div>
-        <div class="kv"><span>星耀 · 领星老板群</span><b>5 人 · 最近 12-29</b></div>
+        <div class="kv"><span>星海跨境&amp;领星ERP服务群</span><b>21 人 · 最近 18:27</b></div>
+        <div class="kv"><span>星海 · 领星老板群</span><b>5 人 · 最近 12-29</b></div>
       </div>
     </div>`;
   } else if(customerTab === '实施需求'){
@@ -2454,7 +2454,7 @@ function vCustomer(){
           <div class="frow"><span class="fk">区域<i>*</i></span><span class="fv">北美</span></div>
           <div class="frow"><span class="fk">快速需求类型</span><span class="fv muted">—（选填，留空；可在表单里补选）</span></div>
           <div class="frow"><span class="fk">反馈附件</span><span class="fv muted">聊天原话证据包 · 飞书表单不支持链接预填附件，需手动上传</span></div>
-          <div class="frow"><span class="fk">提交人<i>*</i></span><span class="fv">黄嘉俊</span></div>
+          <div class="frow"><span class="fk">提交人<i>*</i></span><span class="fv">小文</span></div>
           <div class="fsheet-foot">
             <div class="k-meta" style="margin:0"><span>李晓红（财务负责人）· 12-27 10:16 · 证据 2 条</span><span>置信度 88%</span></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
@@ -2475,7 +2475,7 @@ function vCustomer(){
         <div class="kv"><span>已支持的竞品 *</span><b>竞品雷达命中，无则「无」</b></div>
         <div class="kv"><span>反馈平台 *</span><b>客户平台 → 选项：亚马逊 / Walmart…</b></div>
         <div class="kv"><span>区域 *</span><b>客户站点 → 选项：北美 / 欧洲…</b></div>
-        <div class="kv"><span>提交人 *</span><b>当前顾问 · 黄嘉俊</b></div>
+        <div class="kv"><span>提交人 *</span><b>当前顾问 · 小文</b></div>
         <div class="divider"></div>
         <div style="font-size:11.5px;color:var(--ink3);line-height:1.7">不预填：售前客户编号（已上线客户免填）、快速需求类型（选填）、反馈附件（飞书不支持链接预填，系统备好证据包供手动上传）。<br><b style="color:var(--ink2)">值映射：</b>企业ID / 模块-落地页是关联记录字段，预填值必须与表单记录名逐字一致；反馈角色 / 平台 / 区域是单选，必须用表单选项原文。系统在设置里维护映射词典（角色、平台、站点、模块页面），分析结果自动映射后再拼链接。</div>
       </div>
@@ -2484,13 +2484,13 @@ function vCustomer(){
     tabBody = `<div class="grid g12"><div class="card c12">
       <div class="card-h"><h3>竞品信号 · 2 条</h3><span class="cap">近 30 天</span></div>
       <div class="sig">
-        <div class="sig-h"><span class="badge indigo">L2 对比</span><b class="who">店小秘</b><span class="badge gold">S 级客户</span><span style="font-size:11.5px;color:var(--ink3)">12-28 11:05 · 星耀跨境服务群</span></div>
+        <div class="sig-h"><span class="badge indigo">L2 对比</span><b class="who">店小秘</b><span class="badge gold">S 级客户</span><span style="font-size:11.5px;color:var(--ink3)">12-28 11:05 · 星海跨境服务群</span></div>
         <blockquote class="quote">"我看店小秘可以直接拉亚马逊广告数据，咱们这边可以吗？"</blockquote>
         <div class="ai"><b>AI 建议：</b>发广告模块对比一页纸，邀约 30 分钟演示；关注后续是否再次提及。</div>
         <div class="sig-meta"><span>提出人：李晓红（财务负责人）</span><span>置信度 86%</span><span class="badge gray">待跟进</span></div>
       </div>
       <div class="sig">
-        <div class="sig-h"><span class="badge gray">L1 提及</span><b class="who">店小秘</b><span style="font-size:11.5px;color:var(--ink3)">11-18 14:22 · 星耀跨境服务群</span></div>
+        <div class="sig-h"><span class="badge gray">L1 提及</span><b class="who">店小秘</b><span style="font-size:11.5px;color:var(--ink3)">11-18 14:22 · 星海跨境服务群</span></div>
         <blockquote class="quote">"我们以前用店小秘导过库存，格式差不多。"</blockquote>
         <div class="sig-meta"><span>提出人：王强（供应链负责人）</span><span>置信度 91%</span><span class="badge gray">已忽略</span></div>
       </div>
@@ -2519,7 +2519,7 @@ function vCustomer(){
   } else {
     tabBody = `<div class="grid g12">
       <div class="card c7">
-        <div class="card-h"><h3>今日群聊摘要 · 12-30</h3><span class="cap">星耀跨境&amp;领星ERP服务群 · 46 条消息</span></div>
+        <div class="card-h"><h3>今日群聊摘要 · 12-30</h3><span class="cap">星海跨境&amp;领星ERP服务群 · 46 条消息</span></div>
         <div class="insight-li"><i class="dot" style="background:#4C6FFF"></i><div><b>议题：</b>美国站授权过期；Walmart 授权与期初库存进度确认。</div></div>
         <div class="insight-li"><i class="dot" style="background:#12B76A"></i><div><b>结论：</b>Walmart 店铺授权已完成；期初库存导入完成 80%。</div></div>
         <div class="insight-li"><i class="dot" style="background:#F59E0B"></i><div><b>待办：</b>顾问今天 12:00 前完成美国站授权重配（已生成待办）。</div></div>
@@ -2573,7 +2573,7 @@ function vCustomer(){
           <span class="badge ${c.stage==='已验收'?'green':'indigo'}">${c.stage}</span>
           <span class="badge red">风险 · 58 分</span>
         </div>
-        <div style="font-size:12px;color:var(--ink3);margin-top:4px">CUS-1001 · 顾问 黄嘉俊 · 合作 14 个月 · 2 个服务群（21 人）· 最近活跃 12-30 18:27</div>
+        <div style="font-size:12px;color:var(--ink3);margin-top:4px">CUS-1001 · 顾问 小文 · 合作 14 个月 · 2 个服务群（21 人）· 最近活跃 12-30 18:27</div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">
           <span class="chip blue">Amazon</span><span class="chip blue">Walmart</span><span class="chip teal">FBA</span><span class="chip teal">海外仓</span><span class="chip">3C 配件</span><span class="chip">北美 · 欧洲</span>
         </div>
@@ -2612,7 +2612,7 @@ function vRequirements(){
           <div class="k-top"><span class="chip red">P0 · 立即</span><span class="chip blue">基础配置</span></div>
           <h4>美国站店铺授权重新配置</h4>
           <blockquote class="quote">"我们美国站授权好像过期了，今天能帮忙重新弄一下吗？"</blockquote>
-          <div class="k-meta"><span>星耀跨境 · S级 · 李晓红</span><span>12-30 10:42</span></div>
+          <div class="k-meta"><span>星海跨境 · S级 · 李晓红</span><span>12-30 10:42</span></div>
           <div style="display:flex;gap:6px;margin-top:8px"><span class="btn sm soft">确认</span><span class="btn sm">忽略</span><span style="margin-left:auto;font-size:11px;color:var(--ink3);align-self:center">置信度 93%</span></div>
         </div>
         <div class="kcard">
@@ -2636,7 +2636,7 @@ function vRequirements(){
         <div class="kcard">
           <div class="k-top"><span class="chip blue">P1 · 今天</span><span class="chip blue">基础配置</span></div>
           <h4>Walmart 店铺授权配置</h4>
-          <div class="k-meta"><span>星耀跨境 · S级</span><span>12-29 已确认</span></div>
+          <div class="k-meta"><span>星海跨境 · S级</span><span>12-29 已确认</span></div>
         </div>
         <div class="kcard">
           <div class="k-top"><span class="chip blue">P1 · 今天</span><span class="chip violet">数据初始化</span></div>
@@ -2683,7 +2683,7 @@ function vRequirements(){
         <div class="kcard">
           <div class="k-top"><span class="badge green">已完成</span><span class="chip blue">基础配置</span></div>
           <h4>Walmart 店铺授权配置</h4>
-          <div class="k-meta"><span>星耀跨境 · S级</span><span>12-29 完成</span></div>
+          <div class="k-meta"><span>星海跨境 · S级</span><span>12-29 完成</span></div>
         </div>
         <div style="font-size:12px;color:var(--ink3);padding:2px 4px 0">还有 5 条已完成 ›</div>
       </div>
@@ -2691,7 +2691,7 @@ function vRequirements(){
 
   const optIssues = [
     ['FBA 发货单批量导入偶发超时','FBA','Bug 缺陷','red','5 家','5',92,'已提单','indigo','"每次导 300 条以上就会转圈超时，要重试两三次" —— 云栖户外 · 12-28'],
-    ['利润报表希望按 SKU 维度拆分广告费','财务','功能缺失','violet','7 家','7',88,'待评审','gray','"广告费只按店铺分摊，看不出单个 SKU 的真实利润" —— 星耀跨境 · 12-27'],
+    ['利润报表希望按 SKU 维度拆分广告费','财务','功能缺失','violet','7 家','7',88,'待评审','gray','"广告费只按店铺分摊，看不出单个 SKU 的真实利润" —— 星海跨境 · 12-27'],
     ['希望支持 Temu 全托管结算自动对账','财务','功能缺失','violet','6 家','6',78,'已提单','indigo','"每次都要手工导 Excel 对账，太费时间" —— 晨光饰品 · 12-24'],
     ['批量修改库存操作步骤太多','库存','体验优化','blue','4 家','4',67,'待评审','gray','"改 200 个 SKU 的库存要点十几次" —— 蓝鲸家居 · 12-23'],
     ['订单列表筛选项保存失效','订单','Bug 缺陷','red','3 家','3',63,'已排期','amber','"设置好的筛选条件刷新就没了" —— 前海智联 · 12-21'],
@@ -2802,7 +2802,7 @@ function vCompetitor(){
         <div class="sig-meta"><span>置信度 91%</span><span class="badge red">待跟进</span><span style="margin-left:auto;display:flex;gap:6px"><span class="btn sm primary">确认跟进</span><span class="btn sm">忽略</span></span></div>
       </div>
       <div class="sig">
-        <div class="sig-h"><span class="badge indigo">L2 对比</span><b class="who">店小秘</b><span style="font-size:12px;color:var(--ink2)">· 深圳市星耀跨境（S级）</span><span style="margin-left:auto;font-size:11.5px;color:var(--ink3)">12-28 11:05</span></div>
+        <div class="sig-h"><span class="badge indigo">L2 对比</span><b class="who">店小秘</b><span style="font-size:12px;color:var(--ink2)">· 深圳市星海跨境（S级）</span><span style="margin-left:auto;font-size:11.5px;color:var(--ink3)">12-28 11:05</span></div>
         <blockquote class="quote">"我看店小秘可以直接拉亚马逊广告数据，咱们这边可以吗？"</blockquote>
         <div class="ai"><b>AI 应对建议：</b>发广告模块对比一页纸；邀约 30 分钟演示；观察后续是否再次提及。</div>
         <div class="sig-meta"><span>置信度 86%</span><span class="badge amber">待跟进</span></div>
@@ -2882,7 +2882,7 @@ function vSentiment(){
     <div class="alert-item">
       <span class="sev P0">P0</span>
       <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:700;cursor:pointer" onclick="location.hash='#/customer'">深圳市星耀跨境（S级）· 关键 KP（财务负责人）连续 2 天负面情绪</div>
+        <div style="font-size:13px;font-weight:700;cursor:pointer" onclick="location.hash='#/customer'">深圳市星海跨境（S级）· 关键 KP（财务负责人）连续 2 天负面情绪</div>
         <blockquote class="quote" style="margin-top:6px">"这个授权问题都两天了，影响我们出单了。" —— 陈建国（老板）· 12-29 17:20</blockquote>
         <div style="font-size:11.5px;color:var(--ink3);margin-top:6px">触发规则：关键 KP 连续负面 · 12-30 10:42 · <span style="color:#C4320A;font-weight:600">未处理</span></div>
       </div>
@@ -2915,7 +2915,7 @@ function vSentiment(){
 ============================================================ */
 function vSetup(){
   const queue = [
-    ['星耀跨境&领星ERP服务群','深圳市星耀跨境科技有限公司','星耀跨境','0.98'],
+    ['星海跨境&领星ERP服务群','深圳市星海跨境科技有限公司','星海跨境','0.98'],
     ['蓝鲸家居-领星ERP项目群','广州蓝鲸家居用品有限公司','蓝鲸家居','0.95'],
     ['云栖户外-领星实施群','杭州云栖户外用品有限公司','云栖户外','0.93'],
     ['领星ERP 实施对接群（华东）','未识别','—','—']
@@ -2958,14 +2958,14 @@ function vSetup(){
     <div class="card c7">
       <div class="card-h"><h3>数据源 · wecom-local</h3><span class="badge green">● 运行正常</span></div>
       <div class="kv"><span>采集方式</span><b>本机企微桌面端 · 只读（LLDB 本地读取，不发消息）</b></div>
-      <div class="kv"><span>采集账号</span><b>黄嘉俊 · v0.1.1</b></div>
+      <div class="kv"><span>采集账号</span><b>当前登录账号 · v0.1.1</b></div>
       <div class="kv"><span>上次同步</span><b>${syncing ? '<span style="color:var(--brand)">同步中 · 并发 8 路拉取今日消息…</span>' : (syncedJustNow ? '<span style="color:#0E9F6E">刚刚 · 新增 128 条 · 已入分析队列</span>' : '今天 18:27 · 6 分钟前')}</b></div>
       <div class="kv"><span>同步计划</span><b>每 30 分钟增量 · 每日 02:00 全量校对 · 同步后自动入分析队列</b></div>
       <div class="kv"><span>拉取方式</span><b>会话并发 8 路 · 每页 200 条 · 增量断点续拉</b></div>
       <div class="kv"><span>分析引擎</span><b>豆包 doubao-seed-1.6 · 并发 6 路 · 备用 DeepSeek</b></div>
       <div class="divider"></div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
-        <div><div style="font-size:11px;color:var(--ink3)">会话总数</div><b class="num" style="font-size:22px;font-weight:800">962</b></div>
+        <div><div style="font-size:11px;color:var(--ink3)">会话总数</div><b class="num" style="font-size:22px;font-weight:800">320</b></div>
         <div><div style="font-size:11px;color:var(--ink3)">已绑定客户群</div><b class="num" style="font-size:22px;font-weight:800">71</b></div>
         <div><div style="font-size:11px;color:var(--ink3)">待绑定</div><b class="num" style="font-size:22px;font-weight:800;color:var(--amber)">12</b></div>
         <div><div style="font-size:11px;color:var(--ink3)">今日新增消息</div><b class="num" style="font-size:22px;font-weight:800">128</b></div>
@@ -2985,16 +2985,16 @@ function vSetup(){
     <div class="card c5">
       <div class="card-h"><h3>客户识别 · 来自企微群</h3><span class="cap">自动识别 86 个客户</span></div>
       <div class="dropzone">
-        <b>扫描 962 个会话，按群名认出 86 家客户</b>
+        <b>扫描 320 个会话，按群名认出 32 家客户</b>
         群名格式「ID + 公司名 + 领星服务群」；同 ID 多群自动合并
         <div class="dz-btn"><span class="btn sm primary">⟳ 重新扫描群名</span></div>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:12px;color:var(--ink2)">
-        <span>命中 678 个领星群 → 合并为 86 家 · 2 组待确认</span><a class="more" href="#/fields">解析规则 →</a>
+        <span>命中 120 个领星群 → 合并为 32 家 · 2 组待确认</span><a class="more" href="#/fields">解析规则 →</a>
       </div>
       <div class="divider"></div>
-      <div class="kv"><span>最近扫描</span><b>12-30 18:20 · 962 个会话</b></div>
-      <div class="kv"><span>多群合并</span><b>3 个群 → 1 个客户（如 星耀跨境 901113）</b></div>
+      <div class="kv"><span>最近扫描</span><b>12-30 18:20 · 320 个会话</b></div>
+      <div class="kv"><span>多群合并</span><b>3 个群 → 1 个客户（如 星海跨境 900001）</b></div>
       <div class="kv"><span>待确认合并</span><b>2 组（无 ID 群 1 · 同名不同 ID 1）</b></div>
       <div class="kv"><span>也可手动导入</span><b>Excel 覆盖客户等级 / 名称</b></div>
       <div class="kv"><span>实施状态</span><b>实施中 / 已验收 · 客户列表「⇪ 导入实施状态」表格批量改</b></div>
@@ -3054,7 +3054,7 @@ function vSetup(){
         <div><div style="font-size:11px;color:var(--ink3)">并发 8 路耗时</div><b class="num" style="font-size:19px;font-weight:800;color:var(--brand)">42<small style="font-size:11px;color:var(--ink3);font-weight:600"> 秒</small></b></div>
         <div><div style="font-size:11px;color:var(--ink3)">逐个串行约</div><b class="num" style="font-size:19px;font-weight:800">3.5<small style="font-size:11px;color:var(--ink3);font-weight:600"> 分钟</small></b></div>
       </div>
-      <div style="font-size:11.5px;color:var(--ink3);margin-top:8px;line-height:1.6">wecom-local 单进程串行调用 history 会随会话数线性变慢 → 改为「会话级并发 + 会话内串行」；只拉已绑定客户的 86 个会话，其它 876 个群默认跳过。</div>
+      <div style="font-size:11.5px;color:var(--ink3);margin-top:8px;line-height:1.6">wecom-local 单进程串行调用 history 会随会话数线性变慢 → 改为「会话级并发 + 会话内串行」；只拉已绑定客户的 32 个会话，其它 288 个群默认跳过。</div>
     </div>
     <div class="card c5">
       <div class="card-h"><h3>同步策略与提醒</h3><span class="cap">让分析始终基于最新聊天记录</span></div>
@@ -3140,7 +3140,7 @@ function vSetup(){
         <div style="display:flex;gap:6px"><span class="btn sm">暂停</span><span class="btn sm soft">只重跑失败单元</span></div>
       </div>
       <div class="pool" style="display:grid;grid-template-columns:1fr 1fr;gap:10px 24px">
-        <div class="lane done"><span class="wid">W1</span><div class="lane-body"><div class="lane-top"><span>星耀跨境 · S级</span><span>4/4 窗口</span></div><div class="bar"><i style="width:100%"></i></div></div><span class="pct">完成</span></div>
+        <div class="lane done"><span class="wid">W1</span><div class="lane-body"><div class="lane-top"><span>星海跨境 · S级</span><span>4/4 窗口</span></div><div class="bar"><i style="width:100%"></i></div></div><span class="pct">完成</span></div>
         <div class="lane"><span class="wid">W2</span><div class="lane-body"><div class="lane-top"><span>蓝鲸家居 · A级</span><span>3/5 窗口</span></div><div class="bar"><i style="width:60%"></i></div></div><span class="pct">60%</span></div>
         <div class="lane"><span class="wid">W3</span><div class="lane-body"><div class="lane-top"><span>云栖户外 · A级</span><span>4/6 窗口</span></div><div class="bar"><i style="width:67%"></i></div></div><span class="pct">67%</span></div>
         <div class="lane"><span class="wid">W4</span><div class="lane-body"><div class="lane-top"><span>泉州海丝 · A级</span><span>1/4 窗口</span></div><div class="bar"><i style="width:25%"></i></div></div><span class="pct">25%</span></div>

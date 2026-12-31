@@ -1633,8 +1633,8 @@ class KPRoleCase(unittest.TestCase):
             db.ex("DELETE FROM customer WHERE id=?", (cid,))
 
     def test_name_role_inference(self):
-        self.assertEqual(members.infer_role("11581699 夏总"), "老板")
-        self.assertEqual(members.infer_role("10547028 kp 李 财务"), "财务负责人")
+        self.assertEqual(members.infer_role("900001 夏总"), "老板")
+        self.assertEqual(members.infer_role("900002 kp 李 财务"), "财务负责人")
         self.assertEqual(members.infer_role("供应链-张"), "供应链负责人")
         self.assertEqual(members.infer_role("运营-王"), "运营负责人")
         self.assertEqual(members.infer_role("IT 小刘"), "IT 对接人")
