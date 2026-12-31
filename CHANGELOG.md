@@ -10,7 +10,7 @@
   - 验证 `wecom-local history <群> -n 0` 返回的消息与本地库该群总数一致，单次读取即可覆盖整群历史，避免多次调用带来的固定开销。
   - 长时段同步时每个有消息群只需一次调用，调用次数明显下降；全量同步耗时主要取决于群数量与单次调用固定开销。
   - macOS 新增 `MacFetchMessagesCase` 4 项测试（长时段单次调用并过滤 since、max_pages 上限、短时段 500 条翻页、Windows 关闭能力旗标不触发单次全量），共 65 项单元测试全部通过。
-- **版本**：0.29.7；macOS 重新构建 `.app` / `dist/客户洞察分析系统-0.29.7-macOS-arm64.dmg`（23 MB，SHA256 `df8f1876c9339ef29c6655e4d117b9110dbabcb77ad8c5a1fe03abfea40d9a27`，ad-hoc 签名校验通过）；Windows 同步重打免安装 zip（20.7 MB，SHA256 `561ff9efb5767eb14af4442dd20cd6cc45600c03295ecb720c12f7ed54d27e8c`），Windows 端 65 项单元测试全部通过。
+- **版本**：0.29.7；macOS 重新构建 `.app` / `dist/客户洞察分析系统-0.29.7-macOS-arm64.dmg`（23 MB，SHA256 `debc98b4f3ba3c621559d7481bafa705bc10880a38cf7af8e7ede82bcf8f3770`，ad-hoc 签名校验通过）；Windows 同步重打免安装 zip（20.7 MB，SHA256 `d32efc4b06cbcf5660c51a4c5056b64c1bc1a4a4a496efd61ff3140e22fd7590`），Windows 端 65 项单元测试全部通过。
 
 ## v0.29.6（2027-01-01）
 
@@ -25,7 +25,7 @@
 - **构建**：`launcher/windows/build_zip.ps1` 打包时复制 `wecom_batch.py`；恢复 UTF-8 BOM 并增加回归守卫（Windows PowerShell 5.1 解析中文必需）。
 - **验证**：macOS 与 Windows 各 61 项单元测试全部通过（新增批量同步合并/分块/单群失败/致命错误/单客户同步、`fetch_histories` 协议、批量助手分页与字段压缩、旧补丁升级幂等、BOM 守卫）。
 - **验证（Windows 管理员会话）**：批量读取可一次完成多个群的解密与读取，消息正常落库、更新 KP 正常；在全新解压目录中完整执行「同步近 3 天」流程全部成功，重复初始化开销大幅降低。
-- **版本与构建**：版本号 0.29.6（`app/server.py`、macOS `Info.plist` / `AppMain.swift` / `build.sh`、README 同步）；重新构建 `dist/客户洞察分析系统-0.29.6-macOS-arm64.dmg`（23 MB，SHA256 `104e134afd2f1d615fddd5d3856d519990acdd5f4f7c0f313f574623c2a0d20d`，ad-hoc 签名校验通过）与 `dist/客户洞察分析系统-0.29.6-Windows-x64.zip`（20.7 MB，SHA256 `62f6e52f55cf1f03c4eb482a7e33589e827d4cdf4eb9731151a7775c2851ca3e`）。
+- **版本与构建**：版本号 0.29.6（`app/server.py`、macOS `Info.plist` / `AppMain.swift` / `build.sh`、README 同步）；重新构建 `dist/客户洞察分析系统-0.29.6-macOS-arm64.dmg`（23 MB，SHA256 `32146c74ccfa2a1666ead114ea54d7ef78d0aef1e32a8e4ed4fb05718f6bd44c`，ad-hoc 签名校验通过）与 `dist/客户洞察分析系统-0.29.6-Windows-x64.zip`（20.7 MB，SHA256 `d24c3e513f98638fc32524016da2081815ddc36f77dedd2e9a1207b402a670d2`）。
 
 ## v0.29.5（2027-01-01）
 
