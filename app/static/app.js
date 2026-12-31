@@ -323,6 +323,9 @@ const S = {
   wecomTest: null,
   amapTest: null,
   jobTimer: null,
+  update: null,
+  updateChecking: false,
+  updateBannerDismissed: '',
 };
 
 function parseHash() {
@@ -3542,30 +3545,57 @@ function wecomWinCardHTML() {
   const s = S.settings;
   if (!s || s.platform !== 'win32') return '';
   const d = S.setDraft, w = s.wecom || {}, p = s.wecom_paths || {};
+  const ready = !!(p.agent_dir && p.data_dir);
+  const autoTip = ready
+    ? '<div class="result-box ok" style="margin-top:10px">✅ <b>已自动识别并配置</b>，无需手动填写目录；保持企业微信桌面端已登录即可。</div>'
+    : `<div class="result-box info" style="margin-top:10px">系统会自动搜索并配置目录${p.agent_dir ? '' : '（暂未找到内置 wecom-agent，请确认使用的是 Windows 免安装压缩包）'}${p.data_dir ? '' : '（暂未找到企业微信数据目录，请先打开并登录企业微信桌面端，再点「重新自动识别」）'}。</div>`;
   return `
   <div class="card" style="margin-bottom:16px">
-    <div class="card-h"><h3>Windows 数据源 · wecom-agent</h3><span class="cap">${w.ok ? '<span class="badge green">已就绪</span>' : '<span class="badge amber">未就绪</span>'}</span></div>
-    <div class="form-grid">
-      <div class="field full"><label>wecom-agent 目录（仓库根目录）</label>
-        <input class="inp mono" id="s-wagent" value="${esc(d.wecom_agent_dir || '')}" placeholder="例：C:\\Users\\你\\wecom-agent" oninput="setDraft('wecom_agent_dir', this.value)">
-        <span class="hint">目录下要有 decrypt\\windows\\run.ps1。留空时自动找 项目\\vendor\\wecom-agent、~/wecom-agent。${p.agent_dir ? ' 当前识别到：' + esc(p.agent_dir) : ''}</span></div>
-      <div class="field full"><label>企业微信数据目录（WECOM_DATA_DIR，含 message.db 的账号目录）</label>
-        <input class="inp mono" id="s-wdata" value="${esc(d.wecom_data_dir || '')}" placeholder="例：C:\\Users\\你\\Documents\\WXWork\\<账号>\\Data" oninput="setDraft('wecom_data_dir', this.value)">
-        <span class="hint">留空时自动在 文档\\WXWork\\*\\Data 下找唯一一个含 message.db 的目录。${p.data_dir ? ' 当前识别到：' + esc(p.data_dir) : ''}</span></div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-      <button class="btn primary" onclick="saveWecomSource()">保存数据源设置</button>
-      <button class="btn" id="btnTestWecom" onclick="testWecomSource()">⚡ 检测数据源（读取 1 次企微）</button>
+    <div class="card-h"><h3>Windows 数据源 · wecom-agent（自动配置）</h3><span class="cap">${w.ok ? '<span class="badge green">已就绪</span>' : '<span class="badge amber">未就绪</span>'}</span></div>
+    <div class="kv"><span>wecom-agent 目录（自动识别）</span><b style="font-size:11.5px;word-break:break-all">${esc(p.agent_dir || '未找到')}</b></div>
+    <div class="kv"><span>企业微信数据目录（自动识别）</span><b style="font-size:11.5px;word-break:break-all">${esc(p.data_dir || '未找到')}</b></div>
+    ${autoTip}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" onclick="autoDetectWecomSource()">⟳ 重新自动识别</button>
+      <button class="btn primary" id="btnTestWecom" onclick="testWecomSource()">⚡ 检测数据源（读取 1 次企微）</button>
     </div>
     <div id="wecomTestResult">${wecomTestHTML()}</div>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;font-size:12.5px;color:var(--ink2);font-weight:600">高级：手动指定目录（一般不用填）</summary>
+      <div class="form-grid" style="margin-top:10px">
+        <div class="field full"><label>wecom-agent 目录（仓库根目录）</label>
+          <input class="inp mono" id="s-wagent" value="${esc(d.wecom_agent_dir || '')}" placeholder="留空即可自动识别" oninput="setDraft('wecom_agent_dir', this.value)">
+          <span class="hint">目录下要有 decrypt\\windows\\run.ps1。留空时自动使用内置 vendor\\wecom-agent。</span></div>
+        <div class="field full"><label>企业微信数据目录（含 message.db 的账号目录）</label>
+          <input class="inp mono" id="s-wdata" value="${esc(d.wecom_data_dir || '')}" placeholder="留空即可自动识别" oninput="setDraft('wecom_data_dir', this.value)">
+          <span class="hint">留空时自动读取注册表 DataLocationPath（支持迁移到 D 盘等）和 文档\\WXWork，多个账号自动选最近活跃的账号。</span></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn" onclick="saveWecomSource()">保存手动目录</button>
+      </div>
+    </details>
     <div class="note" style="margin-top:10px;font-size:11.5px;white-space:pre-wrap">${esc(w.text || '')}</div>
   </div>`;
+}
+
+async function autoDetectWecomSource() {
+  try {
+    S.settings = await api('/api/settings/auto-wecom', { method: 'POST', body: {} });
+    S.setDraft.wecom_agent_dir = S.settings.wecom_agent_dir || '';
+    S.setDraft.wecom_data_dir = S.settings.wecom_data_dir || '';
+    S.wecomTest = null;
+    await refreshStatus();
+    render();
+    const p = S.settings.wecom_paths || {};
+    if (p.agent_dir && p.data_dir) toast('已自动识别并配置数据源', 'ok');
+    else toast('暂未找到企业微信数据目录，请先登录企业微信桌面端再试', 'err');
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 async function saveWecomSource() {
   const d = S.setDraft;
   try {
-    S.settings = await api('/api/settings', { method: 'POST', body: { wecom_agent_dir: d.wecom_agent_dir || '', wecom_data_dir: d.wecom_data_dir || '' } });
+    S.settings = await api('/api/settings', { method: 'POST', body: { wecom_agent_dir: d.wecom_agent_dir || '', wecom_data_dir: d.wecom_data_dir || '', wecom_manual: true } });
     S.setDraft.wecom_agent_dir = S.settings.wecom_agent_dir || '';
     S.setDraft.wecom_data_dir = S.settings.wecom_data_dir || '';
     toast('数据源设置已保存', 'ok');
@@ -3579,7 +3609,11 @@ async function testWecomSource() {
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 检测中（读取 1 次企微，约 5~15 秒）…'; }
   try {
     const d = S.setDraft;
-    S.settings = await api('/api/settings', { method: 'POST', body: { wecom_agent_dir: d.wecom_agent_dir || '', wecom_data_dir: d.wecom_data_dir || '' } });
+    const cur = S.settings || {};
+    const changed = (d.wecom_agent_dir || '') !== (cur.wecom_agent_dir || '') || (d.wecom_data_dir || '') !== (cur.wecom_data_dir || '');
+    if (changed) {
+      S.settings = await api('/api/settings', { method: 'POST', body: { wecom_agent_dir: d.wecom_agent_dir || '', wecom_data_dir: d.wecom_data_dir || '', wecom_manual: true } });
+    }
     S.wecomTest = await api('/api/settings/test-wecom', { method: 'POST', body: {} });
     S.settings = await api('/api/settings');
   } catch (e) { S.wecomTest = { ok: false, text: e.message }; }
@@ -3661,12 +3695,12 @@ function vSettings() {
   const isWin = s.platform === 'win32';
   const isMacApp = s.platform === 'darwin' && s.packaged;
   const step1 = isWin
-    ? '<b>安装 Windows 数据源 wecom-agent</b><span>git clone https://github.com/freanocank/wecom-agent 后执行 <b>pip install -r wecom-agent\\requirements.txt</b>；保持企业微信桌面端登录在线（不要用管理员身份运行本系统）。</span>'
+    ? '<b>Windows 数据源 wecom-agent 已内置</b><span>压缩包已内置 wecom-agent，启动后会自动识别内置目录和企业微信数据目录（支持安装在 D 盘等非默认位置，多账号自动选最近活跃账号），无需手动填写；<b>管理员身份运行也可正常使用</b>。只需保持企业微信桌面端登录在线。</span>'
     : (isMacApp
       ? '<b>数据源已内置</b><span>本应用已内置 wecom-local，无需另行安装。请到 <b>系统设置 → 隐私与安全性 → 完全磁盘访问权限</b> 中开启「客户洞察分析系统」，并保持企业微信桌面端登录在线；如未授权，应用启动时会弹出窗口引导。</span>'
       : '<b>安装企微读取工具 wecom-local</b><span>从 GitHub 安装 wecom-local 并放到 ~/.local/bin/wecom-local；保持企业微信桌面端登录在线。</span>');
   const step2 = isWin
-    ? '<b>启动本系统</b><span>双击项目目录里的 <b>start.bat</b>（或执行 <b>python app\\server.py</b>），浏览器打开 http://127.0.0.1:8765 。再到上方「Windows 数据源」里填 wecom-agent 目录与企业微信数据目录，点「检测数据源」。</span>'
+    ? '<b>启动本系统</b><span>直接双击解压目录里的 <b>客户洞察分析系统.exe</b> 即可，无需终端或浏览器输入地址；打开后到上方「Windows 数据源」点「检测数据源」确认就绪（目录已自动配置）。</span>'
     : (isMacApp
       ? '<b>启动本系统</b><span>直接双击「应用程序」里的 <b>客户洞察分析系统</b> 即可，无需终端或浏览器输入地址。首次或未授权时按「权限与数据源」窗口操作，授权后回到窗口点「重新检测」。</span>'
       : '<b>启动本系统</b><span>在项目目录执行 <b>python3 app/server.py</b>，浏览器打开 http://127.0.0.1:8765 。系统无需安装任何第三方 Python 依赖。</span>');
@@ -3786,11 +3820,12 @@ function helpModalHtml() {
         <div class="help-sec">
           <h4>⑤ 常见问题</h4>
           <ul class="help-faq">
-            <li><b>企微数据源未就绪 / 拉取被拒绝：</b>macOS 需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中授权「客户洞察分析系统」；重新安装后需删除旧条目并重新添加 App。</li>
+            <li><b>企微数据源未就绪 / 拉取被拒绝：</b>macOS 需在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中授权「客户洞察分析系统」；重新安装后需删除旧条目并重新添加 App。Windows 免安装压缩包已内置 wecom-agent（含管理员兼容补丁），会自动识别安装目录和企业微信数据目录，管理员身份也可直接运行；请确认企业微信桌面端已登录，再到「数据接入与设置」点「重新自动识别」或「检测数据源」。如果提示数据目录缺少 message.db，请先登录企业微信。</li>
             <li><b>分析失败：</b>先到「数据接入与设置」确认模型名称、Base URL、API Key 正确，并点「测试连接」；提示限流时降低「分析并发数」。</li>
             <li><b>模型列表同步失败：</b>部分服务商不提供 /models 接口，或 Key 尚未填写；可直接使用内置常用模型，或选「自定义输入…」手动填写。</li>
             <li><b>导入匹配不到客户：</b>只认客户ID，不按名称猜测；请确认表格里的客户ID与企微群名识别出的 ID 一致。</li>
             <li><b>客户地图上没有某个客户：</b>检查客户 360 是否填写了「详细地址」或「地区」；若地址是英文或小地名暂时识别不了，可配置高德 Web 服务 Key 后点「精准解析地址」。地图底图需要联网（高德瓦片）。</li>
+            <li><b>如何检查更新 / 升级：</b>系统启动时会自动向 GitHub 查询项目的最新 Release 版本；如果发现比当前版本更新的版本，右上角「⬆ 检查更新」按钮会高亮显示新版本号，页面顶部也会出现新版本横幅。点击按钮或横幅里的「前往 GitHub 下载」会打开系统浏览器跳转到 GitHub 最新 Release 页面，按页面说明下载对应安装包即可。平时点击该按钮可手动重新检查；若提示「无法连接 GitHub」，请检查网络或稍后重试。更新提示以 GitHub 上已发布的 Release 为准。</li>
           </ul>
         </div>
         <div class="help-sign">—— 领星小文</div>
@@ -3884,7 +3919,130 @@ async function onboardingGoSettings() {
 }
 
 /* ================================================================
-   十、启动
+   十、GitHub 更新检测与提示
+================================================================ */
+const UPDATE_LATEST_FALLBACK = 'https://github.com/lingxingwen-bot/lingxing-customer-insight/releases/latest';
+
+function openExternalUrl(url) {
+  const nativeOpen = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.openExternal);
+  if (nativeOpen) {
+    window.webkit.messageHandlers.openExternal.postMessage(url);
+    return true;
+  }
+  const w = window.open(url, '_blank');
+  return !!w;
+}
+
+function _updateGetDismissed() {
+  if (S.updateBannerDismissed) return S.updateBannerDismissed;
+  try { return sessionStorage.getItem('ci_update_dismissed') || ''; } catch (e) { return ''; }
+}
+
+function dismissUpdateBanner() {
+  const u = S.update || {};
+  S.updateBannerDismissed = u.latest_version || '1';
+  try { sessionStorage.setItem('ci_update_dismissed', S.updateBannerDismissed); } catch (e) {}
+  renderUpdateUI();
+}
+
+function renderUpdateUI() {
+  const btn = $('#btnUpdate');
+  const banner = $('#updateBanner');
+  const u = S.update || {};
+  if (btn) {
+    btn.disabled = !!S.updateChecking;
+    btn.classList.remove('has-update');
+    if (S.updateChecking) {
+      btn.innerHTML = '<span class="spin"></span> 检查中…';
+      btn.title = '正在检查 GitHub 最新版本…';
+    } else if (u.ok && u.has_update) {
+      btn.innerHTML = '⬆ 新版本 v' + esc(u.latest_version || '');
+      btn.classList.add('has-update');
+      btn.title = '发现新版本 v' + (u.latest_version || '') + '（当前 v' + (u.current_version || '') + '），点击前往 GitHub 下载';
+    } else if (u.ok) {
+      btn.innerHTML = '⬆ 检查更新';
+      btn.title = '当前已是最新版本 v' + (u.current_version || '') + '，点击可重新检查';
+    } else {
+      btn.innerHTML = '⬆ 检查更新';
+      btn.title = u.error ? ('上次检查失败：' + u.error + '（点击重试）') : '检查 GitHub 最新版本';
+    }
+  }
+  if (!banner) return;
+  const dismissed = _updateGetDismissed();
+  if (u.ok && u.has_update && dismissed !== String(u.latest_version || '')) {
+    const name = u.release_name ? (' · ' + esc(u.release_name)) : '';
+    banner.innerHTML = `<div class="ub-inner">
+      <span class="ub-ico">🎉</span>
+      <div class="ub-txt"><b>发现新版本 v${esc(u.latest_version || '')}</b>（当前 v${esc(u.current_version || '')}）${name}<br>点击右侧按钮会打开系统浏览器，跳转到 GitHub 最新 Release 页面下载最新安装包。</div>
+      <div class="ub-actions">
+        <button class="btn sm primary" onclick="openUpdateRelease()">⬆ 前往 GitHub 下载</button>
+        <button class="btn sm" onclick="dismissUpdateBanner()">稍后</button>
+      </div>
+    </div>`;
+    banner.classList.add('show');
+  } else {
+    banner.innerHTML = '';
+    banner.classList.remove('show');
+  }
+}
+
+function openUpdateRelease() {
+  const u = S.update || {};
+  const url = u.release_url || u.download_url || UPDATE_LATEST_FALLBACK;
+  const opened = openExternalUrl(url);
+  if (!opened) {
+    toast('浏览器拦截了新窗口，请允许弹窗后再次点击更新按钮', 'err');
+    return;
+  }
+  if (u.latest_version) toast('已打开 GitHub 新版本 v' + u.latest_version + ' 下载页面，请按页面说明下载安装', 'ok');
+  else toast('已打开 GitHub 最新版本下载页面', 'ok');
+}
+
+async function checkUpdate(force, opts) {
+  opts = opts || {};
+  if (S.updateChecking) return S.update;
+  S.updateChecking = true;
+  renderUpdateUI();
+  let res = null;
+  try {
+    const r = await api('/api/update/check' + (force ? '?force=1' : ''));
+    if (r && typeof r === 'object') res = r;
+    else res = { ok: false, current_version: (S.status && S.status.version) || '', error: '更新检查返回格式异常' };
+  } catch (e) {
+    res = { ok: false, current_version: (S.status && S.status.version) || '', error: (e && e.message) || '网络请求失败' };
+  }
+  S.update = res;
+  S.updateChecking = false;
+  renderUpdateUI();
+  if (res.ok && res.has_update && opts.startup) {
+    const key = 'ci_update_prompted_' + (res.latest_version || '');
+    let prompted = false;
+    try { prompted = sessionStorage.getItem(key) === '1'; } catch (e) {}
+    if (!prompted) {
+      try { sessionStorage.setItem(key, '1'); } catch (e) {}
+      toast('发现新版本 v' + res.latest_version + '，点击右上角「⬆ 新版本」可前往 GitHub 下载', 'ok');
+    }
+  }
+  if (opts.notify) {
+    if (res.ok && res.has_update) toast('发现新版本 v' + res.latest_version + '，可点击更新', 'ok');
+    else if (res.ok) toast('当前已是最新版本 v' + res.current_version, 'ok');
+    else toast('检查更新失败：' + (res.error || '请检查网络后重试'), 'err');
+  }
+  return res;
+}
+
+async function onUpdateClick() {
+  const u = S.update || {};
+  if (!S.updateChecking && u.ok && u.has_update) { openUpdateRelease(); return; }
+  const res = await checkUpdate(true, { notify: false });
+  if (!res) return;
+  if (res.ok && res.has_update) { openUpdateRelease(); return; }
+  if (res.ok) toast('当前已是最新版本 v' + res.current_version, 'ok');
+  else toast('检查更新失败：' + (res.error || '请检查网络后重试'), 'err');
+}
+
+/* ================================================================
+   十一、启动
 ================================================================ */
 async function boot() {
   await refreshStatus();
@@ -3894,6 +4052,7 @@ async function boot() {
   if (running) startPolling(running.id, running.type);
   await render();
   maybeShowOnboarding();
+  checkUpdate(false, { startup: true });
 }
 
 window.addEventListener('hashchange', () => { S.filterOpen = ''; S.reqOpenFilter = ''; S.ticketOpenFilter = ''; render(); });

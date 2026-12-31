@@ -17,13 +17,13 @@
 
 下载 **2 个文件**：
 
-1. **`lingxing-customer-insight-0.29.3-macOS-arm64.dmg`** —— macOS 安装包
-2. **`lingxing-customer-insight-0.29.3-macOS-repair.command`** —— 首次安装 / 打开助手
+1. **`lingxing-customer-insight-0.29.6-macOS-arm64.dmg`** —— macOS 安装包
+2. **`lingxing-customer-insight-0.29.6-macOS-repair.command`** —— 首次安装 / 打开助手
 
 使用步骤：
 
 1. 双击 DMG，把「客户洞察分析系统.app」拖进「应用程序」；
-2. 回到下载文件夹，**右键点击 `lingxing-customer-insight-0.29.3-macOS-repair.command` → 打开**（首次这样打开，允许终端运行脚本）；
+2. 回到下载文件夹，**右键点击 `lingxing-customer-insight-0.29.6-macOS-repair.command` → 打开**（首次这样打开，允许终端运行脚本）；
 3. 脚本会自动清除 macOS 下载隔离属性、校验签名（必要时本机重新 ad-hoc 签名）并打开 App；
 4. App 首次启动会引导开启「完全磁盘访问权限」，按提示到「系统设置 → 隐私与安全性 → 完全磁盘访问权限」勾选本 App 即可。
 
@@ -33,15 +33,22 @@
 
 下载 **1 个文件**：
 
-1. **`lingxing-customer-insight-0.29.3-Windows-x64.zip`** —— Windows 免安装压缩包
+1. **`lingxing-customer-insight-0.29.6-Windows-x64.zip`** —— Windows 免安装压缩包
 
-使用步骤：下载后**解压到任意目录**（例如 `D:\客户洞察分析系统`，可自由选择位置，不会直接安装到 C 盘），双击文件夹里的「客户洞察分析系统.exe」即可启动。压缩包已内置 Python 3.12 运行时与 wecom-agent，无需自己安装 Python；数据与设置保存在解压目录 `app\data`，不写入系统目录。首次运行如出现 Windows SmartScreen 提示，点击「更多信息」→「仍要运行」。本机需已安装并登录企业微信桌面端，不要用管理员身份运行本系统。
+使用步骤：下载后**解压到任意目录**（例如 `D:\客户洞察分析系统`，可自由选择位置，不会直接安装到 C 盘），双击文件夹里的「客户洞察分析系统.exe」即可启动。压缩包已内置 Python 3.12 运行时与 wecom-agent（含管理员兼容补丁），**自动识别 wecom-agent 和企业微信数据目录**（支持迁移到 D 盘等目录、多账号自动选最近活跃账号），无需手动填写目录；**管理员身份运行也可正常使用**。数据与设置保存在解压目录 `app\data`，不写入系统目录。首次运行如出现 Windows SmartScreen 提示，点击「更多信息」→「仍要运行」。本机需已安装并登录企业微信桌面端。
 
 ---
 
-## 本地运行版（MVP · v0.29.3，可直接使用）
+## 本地运行版（MVP · v0.29.6，可直接使用）
 
 > macOS 走 wecom-local + 独立 `.app`；**Windows 走 wecom-agent，见后面的「Windows 版」章节**。
+
+### 检查更新（v0.29.6）
+
+- 界面右上角新增「⬆ 检查更新」按钮：App 启动时会在后台自动向 GitHub 查询本项目最新 Release 的版本号（`/api/update/check`，成功结果缓存 10 分钟、失败缓存 60 秒，网络异常不打扰使用）。
+- 如果 GitHub 最新 Release 版本号高于当前版本，按钮会高亮为「⬆ 新版本 vX.Y.Z」，页面顶部同时出现新版本横幅（提示当前版本、最新版本与 Release 名称，可点「稍后」关闭本次横幅，按钮仍保持高亮）。
+- 点击高亮按钮或横幅里的「前往 GitHub 下载」，会通过系统默认浏览器打开 GitHub 最新 Release 页面（macOS 走 App 的 `openExternal` 桥接、Windows 打开默认浏览器），在页面下载对应系统的安装包即可；平时点击「检查更新」会强制重新检查并提示「当前已是最新版本」或失败原因。
+- **注意**：更新提示以 GitHub 上已发布的 **Release** 为准，仅在仓库推送代码或打了 tag 但未发布 Release 时不会触发提示；发布新版本时请使用与 `APP_VERSION` 一致的 tag（如 `v0.29.6`）发布 Release 并附上 macOS / Windows 安装包。
 
 ### 客户健康状态口径（v0.19.0）
 
@@ -143,15 +150,15 @@ git clone https://github.com/lingxingwen-bot/lingxing-customer-insight.git
 
 | 系统 | 启动方式 | 说明 |
 | --- | --- | --- |
-| **macOS** | 安装包 `dist/客户洞察分析系统-0.29.3-macOS-arm64.dmg` → 拖入「应用程序」→ 双击 | 独立原生 App（Swift + 内置 WKWebView 窗口），已内置 Python 3.12 运行时、后端、界面与 `wecom-local`，不依赖项目目录 / 终端 / 外部浏览器；首次启动需按窗口引导开启「完全磁盘访问权限」；数据保存在 `~/Library/Application Support/LingxingCustomerInsight/data` |
-| **Windows** | 免安装压缩包 `dist/客户洞察分析系统-0.29.3-Windows-x64.zip` → 解压到任意目录 → 双击「客户洞察分析系统.exe」 | 不安装、不写系统目录；内置 Python 3.12 运行时、应用代码与 `wecom-agent`，无需自己安装 Python；数据保存在解压目录 `app\data`，可整体移动到任意盘符 |
+| **macOS** | 安装包 `dist/客户洞察分析系统-0.29.6-macOS-arm64.dmg` → 拖入「应用程序」→ 双击 | 独立原生 App（Swift + 内置 WKWebView 窗口），已内置 Python 3.12 运行时、后端、界面与 `wecom-local`，不依赖项目目录 / 终端 / 外部浏览器；首次启动需按窗口引导开启「完全磁盘访问权限」；数据保存在 `~/Library/Application Support/LingxingCustomerInsight/data` |
+| **Windows** | 免安装压缩包 `dist/客户洞察分析系统-0.29.6-Windows-x64.zip` → 解压到任意目录 → 双击「客户洞察分析系统.exe」 | 不安装、不写系统目录；内置 Python 3.12 运行时、应用代码与 wecom-agent（含管理员兼容补丁），自动识别数据目录，无需自己安装 Python；数据保存在解压目录 `app\data`，可整体移动到任意盘符 |
 | 两端通用 | 页面左下角「⏻ 退出系统」 | 关闭本地服务并退出；下次使用重新双击启动程序即可 |
 
 macOS 端行为：App 启动时先检查端口 `8766` 上是否已有本版本本地服务，没有就由 App 主进程启动内置 Python 后端（保持父子进程关系，完全磁盘访问权限归属整个 App），就绪后用内置 WebKit 窗口加载；页面左下角「⏻ 退出系统」会关闭后端并退出 App。日志在 `~/Library/Application Support/LingxingCustomerInsight/data/launcher.log`。首次启动会运行权限预检：缺少完全磁盘访问权限时弹出「权限与数据源」窗口，点「打开系统设置」勾选本应用，再回来点「重新检测」即可。菜单栏「客户洞察分析系统 → 权限与数据源…」可随时重新检测。
 
 Windows 端行为：探测 `http://127.0.0.1:8765/api/health` → 已在运行就直接开窗口；没运行就后台启动 `app/server.py` 并等它就绪 → 用 Edge / Chrome 应用窗口打开；日志在 `app/data/launcher.log`。启动时优先使用安装包内置的 `runtime\python\python.exe`（并把 `runtime\python` 前置到 PATH，供 wecom-agent 调用 `python`），找不到再回退本机 Python。
 
-- macOS 构建与安装（开发用）：`bash launcher/mac/build.sh` 生成根目录 `客户洞察分析系统.app` 和 `dist/客户洞察分析系统-0.29.3-macOS-arm64.dmg`；`bash launcher/mac/install.sh` 构建并安装到 `/Applications`，首次安装自动把当前仓库 `app/data` 的数据库和模型配置迁移到应用支持目录。
+- macOS 构建与安装（开发用）：`bash launcher/mac/build.sh` 生成根目录 `客户洞察分析系统.app` 和 `dist/客户洞察分析系统-0.29.6-macOS-arm64.dmg`；`bash launcher/mac/install.sh` 构建并安装到 `/Applications`，首次安装自动把当前仓库 `app/data` 的数据库和模型配置迁移到应用支持目录。
 - 签名说明：当前构建使用 ad-hoc 签名（无 Apple 开发者证书）。个人自用可直接运行；每次重新构建 App 后若系统再次询问，需要在「完全磁盘访问权限」里重新勾选/添加一次。若要分发给同事安装，建议后续配置 Developer ID 签名与公证（不能走 Mac App Store 沙盒）。
 - 同事安装时提示「已损坏，移到废纸篓」：Ad-hoc App 无法在启动前自行通过 Gatekeeper 验证（签名检查发生在 App 代码运行之前），请把 `dist/一键修复并打开客户洞察分析系统.command` 和 DMG 一起发给同事；对方先把 App 拖入「应用程序」，再右键该 `.command` 文件选择「打开」（或在终端执行 `bash 一键修复并打开客户洞察分析系统.command`）。脚本会清除 `com.apple.quarantine`、校验签名（不通过时本机重新 ad-hoc 签名）并自动打开 App。彻底解决需配置 Apple Developer ID 签名与公证。
 - 进阶 / 调试仍可用命令行：`python3 app/server.py`（macOS 也可 `./start.sh`；Windows 的 `start.bat` 保留作控制台方式）。Windows 端口 / Python 路径可用环境变量覆盖：`CI_PORT`、`CI_PYTHON`、`CI_NO_BROWSER=1`。
@@ -165,7 +172,7 @@ Windows 端行为：探测 `http://127.0.0.1:8765/api/health` → 已在运行�
 
 ### 首次使用 3 步
 
-1. **同步客户群**：工作台点「仅扫描群名」（3 秒：扫描 960+ 会话，命中 680+ 领星群，按群名里的客户 ID 识别公司、同 ID 多群自动合并为一家客户）；再同步聊天记录——点「同步今日聊天记录 / 同步今日并分析」，或点 **「⏱ 自定义拉取范围」** 选择 今日 / 近 7 天 / 近 30 天 / 近 90 天 / **全部历史** / **自定义 N 天**（1 ~ 36500 天），并可勾选「同步完成后自动分析有新消息的客户」。wecom-local 只能串行调用、每个群约 2~3 秒；今日/近 7 天首次约 1~2 分钟，**全部历史**会逐群翻页到每个群最早一条消息，群多时较久；之后是**增量同步**——会话列表里每个群的最新消息没变、且上次已覆盖同样时间窗的群直接跳过，只拉有新消息的群，通常几秒~十几秒。
+1. **同步客户群**：工作台点「仅扫描群名」（3 秒：扫描 960+ 会话，命中 680+ 领星群，按群名里的客户 ID 识别公司、同 ID 多群自动合并为一家客户）；再同步聊天记录——点「同步今日聊天记录 / 同步今日并分析」，或点 **「⏱ 自定义拉取范围」** 选择 今日 / 近 7 天 / 近 30 天 / 近 90 天 / **全部历史** / **自定义 N 天**（1 ~ 36500 天），并可勾选「同步完成后自动分析有新消息的客户」。wecom-local 只能串行调用、每个群约 2~3 秒；今日/近 7 天首次约 1~2 分钟，**全部历史**会逐群翻页到每个群最早一条消息，群多时较久；之后是**增量同步**——会话列表里每个群的最新消息没变、且上次已覆盖同样时间窗的群直接跳过，只拉有新消息的群，通常几秒~十几秒。**Windows 端**多个群会合并为一次批量读取（只取一次密钥、只解密一次数据库），同步近 3 天 78 个群实测约 80 秒。
 2. **配置模型**：进「数据接入与设置」→ 选服务商 → 在「模型名称 / 接入点 ID」下拉中选择模型（可点「同步模型列表」实时拉取，找不到时选「自定义输入…」手填）→ 填 API Key → 保存 →「测试连接」。也可以点「演示模型（Mock）」不配 Key 先体验流程（结果会明确标注为演示、非真实 AI 分析）。
 3. **开始分析**：工作台「分析 Top 20 活跃客户」批量分析（后台线程池并发，并发数可调）；或任意客户 360 里点「立即分析」——分析时会用本地成员缓存 + 聊天发言人**同步更新 KP**，并结合群昵称、聊天内容与 AI 模型上下文**自动识别 KP 角色**（老板 / 财务负责人 / 供应链负责人 / 运营负责人 / IT 对接人；不需要单独点 KP 按钮；不再逐群 attach 企微拖慢分析）；需要重新拉取企微群成员时再单独点「仅刷新群成员 / KP」。
 
@@ -249,15 +256,18 @@ app/
 
 ## Windows 版（v0.9.1）
 
-### 免安装压缩包（推荐，v0.29.3 起）
+### 免安装压缩包（推荐，v0.29.3 起；v0.29.6 支持管理员会话 + 目录全自动识别）
 
-Windows 10 / 11 x64 用户直接使用 `dist/客户洞察分析系统-0.29.3-Windows-x64.zip`（GitHub Release 文件名 `lingxing-customer-insight-0.29.3-Windows-x64.zip`）：
+Windows 10 / 11 x64 用户直接使用 `dist/客户洞察分析系统-0.29.6-Windows-x64.zip`（GitHub Release 文件名 `lingxing-customer-insight-0.29.6-Windows-x64.zip`）：
 
 - **绿色免安装**：解压到任意目录（如 `D:\客户洞察分析系统`），双击其中的「客户洞察分析系统.exe」启动，不写系统目录、不会强制安装到 C 盘；
 - 内置 Python 3.12 运行时、应用代码与 `vendor\wecom-agent`（以及 wecom-agent 所需的 `pycryptodome` / `pywin32`），**不需要自己安装 Python 或克隆 wecom-agent**；
+- **零配置自动识别目录**：启动即自动使用内置 `vendor\wecom-agent`；企业微信数据目录自动读取注册表 `HKCU\Software\Tencent\WXWork\DataLocationPath`（支持把企微数据迁移到 D 盘等任意目录）并回退 `文档\WXWork`，自动展开 `<账号>\Data`，多个历史账号时自动选 `message.db` 最近更新的当前活跃账号；识别结果自动写回 `settings.json`，设置页默认只展示自动识别结果（手动目录收在「高级」折叠区，一般不用填）；
+- **管理员 / Administrator 账户可直接运行**：构建时会给内置 wecom-agent 应用管理员兼容补丁（保留同一 Windows 用户 SID、同一交互式会话、本地路径、拒绝服务会话 Session 0 等安全边界，仅放宽管理员会话与 `BUILTIN\Administrators` 属主目录限制）；
+- **批量同步提速（v0.29.6）**：Windows 版不再逐群调用 wecom-agent，而是把待同步的群合并为一次 `sync-batch` 批量读取（同一个进程里只扫描一次密钥、只解密一次 `message.db`）；实测同步近 3 天 78 个群从逐群约 40~60 分钟降到约 80 秒（会话扫描约 36 秒 + 批量读取/落库约 46 秒，78 个群全部成功）；
 - 数据与设置保存在解压目录 `app\data`；升级时把新压缩包解压覆盖到原目录即可，已有数据保留；移动程序时整体移动解压文件夹；
 - 首次运行如出现 Windows SmartScreen 提示，点击「更多信息」→「仍要运行」；
-- 仍只需本机已安装并登录企业微信桌面端（不要用管理员身份运行本系统）。
+- 仍只需本机已安装并登录企业微信桌面端。
 
 `wecom-local` 只支持 macOS（LLDB attach）。Windows 的数据源改用 [wecom-agent](https://github.com/freanocank/wecom-agent) 的 Windows 本地读取（`decrypt/windows/run.ps1`）。
 **macOS 部分没有任何改动**：`app/wecom.py` 运行时按系统自动切换（`sys.platform == "win32"` → `app/wecom_win.py`），其余同步 / 分析 / 界面代码两端共用。
@@ -265,7 +275,7 @@ Windows 10 / 11 x64 用户直接使用 `dist/客户洞察分析系统-0.29.3-Win
 ### 源码 / 手动环境要求（Windows）
 
 - Windows 10 / 11 + Python 3.10+（安装时勾选 **Add python.exe to PATH**）
-- 本机已安装并登录 **企业微信桌面端（WXWork）**；**不要用管理员身份运行本系统**（wecom-agent 的权限校验会拒绝提权会话）
+- 本机已安装并登录 **企业微信桌面端（WXWork）**；管理员身份运行也可以（免安装压缩包已内置管理员兼容补丁；若使用未打补丁的源码 wecom-agent，请改用普通权限运行，或使用压缩包内置版本）
 - [wecom-agent](https://github.com/freanocank/wecom-agent)：
   ```bat
   git clone https://github.com/freanocank/wecom-agent
@@ -283,9 +293,9 @@ cd lingxing-customer-insight
 ```
 
 1. 浏览器打开 http://127.0.0.1:8765 →「数据接入与设置」
-2. 在「**Windows 数据源 · wecom-agent**」卡片里填两个目录（系统也会自动尝试识别）：
-   - **wecom-agent 目录**：克隆下来的仓库根目录（含 `decrypt\windows\run.ps1`）。留空时依次找 项目 `vendor\wecom-agent`、`%USERPROFILE%\wecom-agent`、`文档\wecom-agent`；也可设环境变量 `WECOM_AGENT_DIR`
-   - **企业微信数据目录（WECOM_DATA_DIR）**：含 `message.db` 的账号目录，一般在 `文档\WXWork\<账号>\Data`。只登录过一个账号时自动识别（在 `文档\WXWork\*\Data` 下找含 `message.db` 的目录）；也可设环境变量 `WECOM_DATA_DIR`
+2. **目录已自动识别并写入设置（Windows 版零配置）**：设置页「Windows 数据源 · wecom-agent（自动配置）」直接展示识别到的 wecom-agent 目录与企业微信数据目录，无需手动填写；需要强制重新扫描时点「⟳ 重新自动识别」。如需手动覆盖，可展开「高级：手动指定目录（一般不用填）」：
+   - **wecom-agent 目录**：优先环境变量 `WECOM_AGENT_DIR` → 内置 `vendor\wecom-agent` → 设置手动目录 → `%USERPROFILE%\wecom-agent`、`文档\wecom-agent`
+   - **企业微信数据目录（WECOM_DATA_DIR）**：自动按 环境变量 `WECOM_DATA_DIR` → 设置手动目录 → 注册表 `HKCU\Software\Tencent\WXWork\DataLocationPath` → `文档\WXWork` 查找，展开 `<账号>\Data`（含 `message.db`），多个账号时自动选 `message.db` 最新修改的当前活跃账号；手动填 WXWork 根目录也会自动展开
 3. 点「⚡ 检测数据源（读取 1 次企微）」→ 成功后「仅扫描群名」→「同步今日聊天记录」
 4. 其余（模型配置、分析、客户 360、需求中心）与 macOS 完全相同
 
@@ -297,13 +307,13 @@ cd lingxing-customer-insight
 | 单页拉取条数 | 100 | 500（每次调用都要重新取密钥，减少翻页次数） |
 | 启动程序 | `客户洞察分析系统.app`（双击） | `客户洞察分析系统.exe`（双击） |
 | 命令行兜底 | `./start.sh` / `python3 app/server.py` | `start.bat` / `python app\server.py` |
-| 配置项 | 无 | 设置页「Windows 数据源」：wecom-agent 目录 / 企业微信数据目录 |
-| 专属接口 | — | `POST /api/settings/test-wecom`（设置页「检测数据源」） |
+| 配置项 | 无 | 设置页「Windows 数据源」：自动识别并写回 wecom-agent 目录 / 企业微信数据目录；可在「高级」手动覆盖 |
+| 专属接口 | — | `POST /api/settings/test-wecom`（设置页「检测数据源」）、`POST /api/settings/auto-wecom`（重新自动识别目录并写回设置） |
 
 ### 注意事项（Windows）
 
 - wecom-agent 每次调用都会从 WXWork 进程内存里取数据库密钥（约 3~10 秒），所以 Windows 同步比 macOS 慢一些；同步任务在后台跑，不卡界面。
-- 企业微信版本升级后 wecom-agent 可能需要更新（`git pull`）；取不到密钥时先确认企业微信已登录、且本系统**不是**管理员身份运行。
+- 企业微信版本升级后 wecom-agent 可能需要更新（`git pull`）；取不到密钥时先确认企业微信已登录、且本系统与企业微信使用同一 Windows 用户。Windows 免安装压缩包内置管理员兼容补丁，管理员 / Administrator 账户无需切换普通用户即可使用；Windows 同步通过注册表 `DataLocationPath` 自动适配迁移到 D 盘等目录的数据目录。
 - 会话区分：wecom-agent 的 Windows 会话 ID 以 `S:` 开头是单聊，其余按群聊处理；群名解析、同 ID 多群合并等逻辑两端完全一致。
 - 读到的仍是「你自己已登录账号」的本地数据，只在本机处理，不会上传。
 
@@ -396,7 +406,8 @@ lingxing-customer-insight/
 - [x] 客户 360 入口补回（侧边栏 + 客户列表/需求卡「查看客户详情 →」）、产品功能需求一键预填飞书需求单、分析客户时自动同步群成员 / KP（v0.12.0，双端）
 - [x] 客户列表分页 / 每页条数 / 列配置；同步与分析进度改为页面内嵌进度条（不遮挡操作，v0.13.0，双端）
 - [x] macOS 一键安装包：独立原生 App（内置 Python 运行时 / 后端 / `wecom-local` / WebKit 窗口）+ DMG + 完全磁盘访问权限引导，安装到 `/Applications` 并迁移数据（v0.16.0，仅 macOS 启动方式变化；Windows 继续使用现有 `.exe`）
-- [x] Windows 免安装压缩包（内置 Python 3.12 运行时 / 内置 wecom-agent / 解压到任意目录即可运行、数据保存在解压目录，v0.29.3 补全）
+- [x] Windows 免安装压缩包（内置 Python 3.12 运行时 / 内置 wecom-agent / 解压到任意目录即可运行、数据保存在解压目录，v0.29.3 补全；v0.29.6 增加管理员兼容补丁 + 自动识别数据目录零配置）
+- [x] GitHub Release 更新检测：右上角更新按钮 + 启动自动检查 + 新版本高亮/横幅 + 点击跳转 GitHub 最新 Release 页面下载（v0.29.6，双端共用）
 - [ ] 飞书需求单：从「复制文案 / 一键预填跳转」升级为「自动提交」
 - [ ] 增强设计中的 P0 功能：我的待办 / 需求闭环 · 群成员异动 · 回复助手 · 交接与周报导出
 - [ ] 竞品雷达 / 情绪与预警独立页面（当前聚合在工作台与客户 360）

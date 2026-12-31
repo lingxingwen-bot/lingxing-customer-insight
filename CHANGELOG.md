@@ -1,3 +1,47 @@
+## v0.29.6（2027-01-01）
+
+### Windows 同步大幅提速：批量读取，不再逐群重复取密钥 / 解密整库
+- **根因**：Windows 版每同步一个群都会调用一次 `wecom-agent` 的 `run.ps1`，每次都重新扫描 WXWork 进程内存取数据库密钥并解密 300MB 级 `message.db`，单次固定开销约 30~48 秒；同步近 3 天 78 个群逐群串行时约需 40~60 分钟，进度条每个群要等 40 多秒。
+- **批量同步链路**：
+  - 新增 `launcher/windows/wecom_batch.py`（构建时复制到 `vendor\wecom-agent\decrypt\windows\`）：同一进程里只解密一次 `user.db` / `message.db`，按请求 JSON 一次读取多个群时间窗内的消息；支持翻页、无进展保护、单群错误隔离，响应只保留入库所需字段（约 760 KB / 78 群）。
+  - `launcher/windows/patch_wecom_agent.py`：`run.ps1` 补丁新增 `sync-batch` 分支分发到 `wecom_batch.py`；兼容旧版已打管理员补丁的 vendor 增量升级（不重复插入 `OutputEncoding`）；vendor 缺少批量助手文件时构建显式失败。
+  - `app/wecom_win.py`：新增 `fetch_histories(requests)`（通过临时请求/响应 JSON 文件传递，避免命令行长度限制；超时随群数放宽；结束后清理临时文件），`BATCH_MAX_CONVS=120`；`app/wecom.py` 的 Windows 分支导出该接口，macOS 保持原路径。
+  - `app/sync.py`：`sync_messages` / `sync_customer` 在数据源提供 `fetch_histories` 时优先走分块批量路径（每块最多 120 个群，共用一次密钥扫描与解密；单群错误独立记录、致命错误立即中止、成功群照常更新 synced 标记并刷新 KP）；macOS 无该接口时继续走原串行逻辑。
+  - 任务进度在批量读取阶段显示「批量读取聊天记录（1-78 / 78 个群）…」，读取完成后逐群落库并更新进度。
+- **构建**：`launcher/windows/build_zip.ps1` 打包时复制 `wecom_batch.py`；恢复 UTF-8 BOM 并增加回归守卫（Windows PowerShell 5.1 解析中文必需）。
+- **验证**：macOS 与 Windows 各 61 项单元测试全部通过（新增批量同步合并/分块/单群失败/致命错误/单客户同步、`fetch_histories` 协议、批量助手分页与字段压缩、旧补丁升级幂等、BOM 守卫）。
+- **实测（本机 Windows 管理员会话，1305 会话 / 790 领星群 / 258,729 条消息，`message.db` 307 MB）**：独立批量读取 78 个群 39.7 秒返回 1,774 条消息、0 错；在 0.29.6 全新解压目录用真实数据完整执行「同步近 3 天」总耗时 82.4 秒（会话扫描约 36 秒 + 批量读取/落库约 46 秒），78 个群全部成功、写入 1,774 条消息、更新 KP 66 家；旧版 0.29.4 同样数据实测约 38~48 秒/群（78 群预计 40~60 分钟），提速约 35~45 倍。
+- **版本与构建**：版本号 0.29.6（`app/server.py`、macOS `Info.plist` / `AppMain.swift` / `build.sh`、README 同步）；重新构建 `dist/客户洞察分析系统-0.29.6-macOS-arm64.dmg`（23 MB，SHA256 `104e134afd2f1d615fddd5d3856d519990acdd5f4f7c0f313f574623c2a0d20d`，ad-hoc 签名校验通过）与 `dist/客户洞察分析系统-0.29.6-Windows-x64.zip`（20.7 MB，SHA256 `62f6e52f55cf1f03c4eb482a7e33589e827d4cdf4eb9731151a7775c2851ca3e`）。
+
+## v0.29.5（2027-01-01）
+
+### GitHub 更新检测与一键下载
+- **顶栏新增「⬆ 检查更新」按钮**（`app/static/index.html`、`app/static/style.css`）：启动时后台自动检查，有新版本时高亮为「⬆ 新版本 vX.Y.Z」并在页面顶部展示可关闭的新版本横幅（提示当前版本、最新版本与 Release 名称，支持「前往 GitHub 下载」/「稍后」）；平时点击可手动强制重新检查并 toast 提示「当前已是最新版本」或失败原因。
+- **后端更新检查接口**（`app/server.py`）：
+  - 新增 `GET /api/update/check`（支持 `?force=1` 绕过缓存），请求 `https://api.github.com/repos/lingxingwen-bot/lingxing-customer-insight/releases/latest`，按 `(major, minor, patch)` 数字比较版本号（`v0.29.5` / `0.29.5` / `0.29.5-beta` 均可解析；`0.29.10 > 0.29.9`）；返回当前版本、最新版本、是否可更新、Release 页面与按平台匹配的安装包下载直链（macOS `-macOS-arm64.dmg` / Windows `-Windows-x64.zip`，找不到资产时回退 Release 页面）。
+  - 成功结果进程内缓存 10 分钟、失败结果短缓存 60 秒；GitHub 限流（403/429）、404 无 Release、网络不可达均转为 `ok:false` 中文错误提示，不抛异常、不阻塞启动。
+  - `GET /api/status` 增加 `version` 字段；新增 `_parse_version` / `_pick_release_asset` / `_update_error_text` 与独立测试。
+- **外链打开与跨端**：前端抽出 `openExternalUrl()`，macOS 走 App 的 `openExternal` 桥接（系统浏览器打开），Windows / 浏览器走 `window.open`；未重复使用本地路径，双端共用同一套 `app/` 改动。
+- **帮助文档**：常见问题新增「如何检查更新 / 升级」说明，明确更新提示以 GitHub 已发布 Release 为准。
+- **版本与构建**：版本号 0.29.5（`app/server.py`、`launcher/mac/Info.plist`、`AppMain.swift`、`build.sh`、README 同步）；重新构建 macOS `.app`（ad-hoc 签名校验通过）/ `dist/客户洞察分析系统-0.29.5-macOS-arm64.dmg`（23 MB，SHA256 `d032fcdb5137f374d9c3e16e0b581894211b4f343a3a19236a22173d4eb7cab0`）与 `dist/客户洞察分析系统-0.29.5-Windows-x64.zip`（20.7 MB，SHA256 `e9889c1452c5ee673e4d0b0e3fa50ba51c52a9c88bc16060a62bbc30b51c74e1`）。
+- **验证**：macOS 55 项单元测试全部通过（新增更新检测 5 项：版本比较与资产匹配、新版本/缓存/强制刷新、同版本与异常降级、`/api/update/check` 路由与 `/api/status` 版本、前端按钮/横幅/帮助守卫）；真实 GitHub API 验证返回最新 `v0.29.3`、本地 `0.29.5` 判定 `has_update:false`；Windows 同步后 55 项测试通过并重建免安装 zip，解压到全新目录后用内置 Python 实测 `api_update_check` 返回 `ok=True / latest=0.29.3 / has_update=False`，确认 `APP_VERSION=0.29.5` 与更新按钮/横幅静态资源已打入压缩包。
+
+## v0.29.4（2027-01-01）
+
+### Windows 数据源：管理员兼容 + 零配置自动识别
+- **修复管理员会话无法读取企微**：上游 wecom-agent 的 `decrypt/windows/scope.ps1` / `scope.py` 故意拒绝提权会话（`IsInRole(Administrator)` / `IsUserAnAdmin()`），并要求数据目录属主 SID 必须严格等于当前用户；Windows 管理员账户创建的目录属主常为 `BUILTIN\Administrators`，同时 PowerShell 管道传递 32 位密钥时还可能带 UTF-8 BOM 导致 `bytes.fromhex` 报错。新增构建期补丁脚本 `launcher/windows/patch_wecom_agent.py`（`build_zip.ps1` 第 4 步自动调用，幂等并带 `# CI-ADMIN-PATCH` 标记，上游代码变化导致匹配失败会中止构建）：
+  - `scope.ps1`：允许管理员交互式会话（Session > 0），保留服务会话 Session 0 拒绝；当数据目录属主为 `S-1-5-32-544`（Administrators）且当前用户属于本机管理员组时放行；仍保留同一用户 SID、同会话、本地固定/可移动磁盘、禁止重解析点、禁止访问其他用户 profile 等安全边界。
+  - `scope.py`：同样仅放宽桌面会话检查；属主不同时通过当前进程 TokenGroups 校验 Administrators 组 SID 后再放行（使用 `ConvertSidToStringSid` 比较）。
+  - `run.ps1`：补充 `$OutputEncoding = UTF8(no BOM)`；`wecom_win.py`：密钥解析 `.lstrip("\ufeff")` 容错。
+- **Windows 零配置，无需再手工填写 wecom-agent / 企业微信数据目录**（`app/wecom_win.py`）：
+  - wecom-agent 目录优先级：环境变量 `WECOM_AGENT_DIR` → 解压目录内置 `vendor\wecom-agent` → 手动设置 → `~/wecom-agent` / `文档\wecom-agent`；旧设置里残留的旧安装路径不会再覆盖内置版本。
+  - 企业微信数据目录：优先 `WECOM_DATA_DIR` 环境变量与手动设置；否则自动读取注册表 `HKCU\Software\Tencent\WXWork\DataLocationPath`（支持迁移到 D 盘等任意目录）并回退 `文档\WXWork`，自动展开 `<账号>\Data`（含 `message.db`），排除 `Backup` / `Data.*.old` 等历史目录；多个账号时按 `message.db` 修改时间选当前活跃账号。手动填 WXWork 根目录会自动展开到当前账号 `Data`。
+  - `auto_configure()` 在 Windows 启动、读取设置、点击「重新自动识别」时把识别结果写回 `settings.json`；自动识别的数据目录带 `wecom_data_dir_auto: true` 标记，下次继续跟随当前活跃账号（手动保存的目录仍尊重用户选择，点「重新自动识别」则强制忽略旧值重扫）；设置页手动保存会清除自动标记。
+  - 调用 wecom-agent 时自动清理被 PowerShell 7 污染的 `PSModulePath`（否则 Windows PowerShell 5.1 无法加载 `Get-Acl`），并把当前进程的内置 Python 目录前置到 `PATH`（确保使用自带 `pycryptodome` / `pywin32` 的运行时，避免系统其它 Python 缺依赖）；常见英文报错翻译成可操作的中文提示。
+- **设置界面与文案**（`app/static/app.js`、`app/server.py`）：Windows 设置页改为「Windows 数据源 · wecom-agent（自动配置）」卡片，直接展示自动识别到的两个目录与就绪状态；新增「⟳ 重新自动识别」按钮（`POST /api/settings/auto-wecom`）与「⚡ 检测数据源」按钮；手动目录输入折叠到「高级：手动指定目录（一般不用填）」；引导步骤、帮助文档常见问题、README 与 `使用说明.txt` 同步更新为「管理员身份也可运行、目录自动识别、无需手工填写」。
+- **版本与构建**：版本号 0.29.4；重新构建 `dist/客户洞察分析系统-0.29.4-Windows-x64.zip`（SHA256 `777ae6aba3547e76fd2876be32a531ed3637e26688b5657b2cda38aca2aaf946`，20.7 MB）；同步重建 macOS `.app` 与 `dist/客户洞察分析系统-0.29.4-macOS-arm64.dmg`（SHA256 `5ba05ca233eacbac398c2de33152ccc50dc7e0232c11b7b614b89ab1a7b71e12`，ad-hoc 签名校验通过）。
+- **验证**：macOS 与 Windows 各 50 项单元测试全部通过（新增自动识别/活跃账号选择/手动覆盖/迁移盘符路径/强制重识别/PSModulePath 清理/补丁幂等与匹配失败测试）；Windows 管理员身份（Administrator，High Mandatory Level）在全新解压目录启动，设置页自动识别内置 vendor 与迁移到 D 盘的活跃账号 `Data`，点击「检测数据源」成功读取真实企业微信会话（1305 个会话，约 34 秒）。
+
 ## v0.29.3（2027-01-01）
 
 ### 修复 / 调整

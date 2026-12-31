@@ -37,6 +37,7 @@ import reqgroups  # noqa: E402
 import sync  # noqa: E402
 import tablefile  # noqa: E402
 import wecom  # noqa: E402
+import wecom_win  # noqa: E402
 import server as srv  # noqa: E402
 
 
@@ -1332,7 +1333,9 @@ class SyncFailureCase(unittest.TestCase):
             calls.append(a)
             raise wecom.WecomError("Error: Operation not permitted (os error 1)")
 
-        with mock.patch.object(sync, "fetch_messages", side_effect=boom):
+        # Windows 默认有 fetch_histories（批量路径）；这里强制走逐群路径，验证原有的失败处理
+        with mock.patch.object(sync.wecom, "fetch_histories", None, create=True), \
+             mock.patch.object(sync, "fetch_messages", side_effect=boom):
             with self.assertRaises(wecom.WecomError):
                 sync.sync_messages(scope="all")
         self.assertEqual(len(calls), 1)  # 遇到权限/数据源错误立即失败，不再空跑所有群
@@ -1344,11 +1347,201 @@ class SyncFailureCase(unittest.TestCase):
             calls.append(a)
             raise wecom.WecomError("boom")
 
-        with mock.patch.object(sync, "fetch_messages", side_effect=boom):
+        with mock.patch.object(sync.wecom, "fetch_histories", None, create=True), \
+             mock.patch.object(sync, "fetch_messages", side_effect=boom):
             with self.assertRaises(wecom.WecomError) as ctx:
                 sync.sync_messages(scope="all")
         self.assertEqual(len(calls), 2)
         self.assertIn("全部 2 个群同步失败", str(ctx.exception))
+
+
+class SyncBatchCase(unittest.TestCase):
+    """Windows 批量同步：多个群合并为一次 fetch_histories 调用，共用一次取密钥/解密。"""
+
+    CIDS = ("batch_conv_1", "batch_conv_2", "batch_conv_3")
+
+    def setUp(self):
+        db.init()
+        self.now = db.now()
+        self._cleanup()
+        for i, cid in enumerate(self.CIDS):
+            db.ex(
+                "INSERT INTO conversation(conversation_id,customer_id,name,last_message_id,last_message_time) "
+                "VALUES(?,?,?,?,?)",
+                (cid, "100", "批量测试群%d" % i, 7000 + i, self.now - i),
+            )
+
+    def tearDown(self):
+        self._cleanup()
+
+    def _cleanup(self):
+        for cid in self.CIDS:
+            db.ex("DELETE FROM message WHERE conversation_id=?", (cid,))
+            db.ex("DELETE FROM conversation WHERE conversation_id=?", (cid,))
+
+    @staticmethod
+    def _msg(mid, ts):
+        return {
+            "message_id": mid, "send_time": ts, "display_text": "批量消息%d" % mid,
+            "text": "批量消息%d" % mid, "sender_display": "客服小王", "sender_id": "u1",
+            "content_type": 1, "is_revoke": 0,
+        }
+
+    def test_batch_sync_merges_groups_and_handles_single_group_error(self):
+        calls = []
+
+        def fake(reqs):
+            calls.append(reqs)
+            out = {}
+            for i, r in enumerate(reqs):
+                cid = r["conversation_id"]
+                if cid == self.CIDS[1]:
+                    out[cid] = {"messages": [], "error": "单个群读取失败"}
+                else:
+                    out[cid] = {"messages": [self._msg(9000 + i, self.now - 20)]}
+            return out
+
+        with mock.patch.object(sync, "scope_since", return_value=self.now - 10), \
+             mock.patch.object(sync.wecom, "fetch_histories", new=fake, create=True):
+            res = sync.sync_messages(scope="1d")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual([r["conversation_id"] for r in calls[0]], list(self.CIDS))
+        self.assertTrue(all(r["since"] == self.now - 10 for r in calls[0]))
+        self.assertEqual(res["groups"], 3)
+        self.assertEqual(res["saved"], 2)
+        self.assertEqual(res["failed"], 1)
+        self.assertIn("单个群读取失败", res["errors"][0])
+        saved_ids = {r["message_id"] for r in db.q(
+            "SELECT message_id FROM message WHERE conversation_id IN (?,?,?)", self.CIDS)}
+        self.assertEqual(saved_ids, {9000, 9002})
+        synced = {r["conversation_id"]: r["synced_last_id"] for r in db.q(
+            "SELECT conversation_id, synced_last_id FROM conversation WHERE conversation_id IN (?,?,?)", self.CIDS)}
+        self.assertIsNone(synced[self.CIDS[1]])
+        self.assertIsNotNone(synced[self.CIDS[0]])
+        self.assertIsNotNone(synced[self.CIDS[2]])
+
+    def test_batch_sync_chunks_by_batch_max_convs(self):
+        calls = []
+
+        def fake(reqs):
+            calls.append([r["conversation_id"] for r in reqs])
+            return {r["conversation_id"]: {"messages": [self._msg(9100 + i, self.now - 20)]}
+                    for i, r in enumerate(reqs)}
+
+        with mock.patch.object(sync, "scope_since", return_value=self.now - 10), \
+             mock.patch.object(sync.wecom, "fetch_histories", new=fake, create=True), \
+             mock.patch.object(sync.wecom, "BATCH_MAX_CONVS", 2, create=True):
+            res = sync.sync_messages(scope="1d")
+        self.assertEqual(calls, [list(self.CIDS[:2]), list(self.CIDS[2:])])
+        self.assertEqual(res["saved"], 3)
+        self.assertEqual(res["failed"], 0)
+
+    def test_batch_sync_fatal_error_aborts(self):
+        def boom(reqs):
+            raise wecom.WecomError("Error: Operation not permitted (os error 1)")
+
+        with mock.patch.object(sync, "scope_since", return_value=self.now - 10), \
+             mock.patch.object(sync.wecom, "fetch_histories", new=boom, create=True):
+            with self.assertRaises(wecom.WecomError):
+                sync.sync_messages(scope="1d")
+
+    def test_sync_customer_uses_batch(self):
+        calls = []
+
+        def fake(reqs):
+            calls.append([r["conversation_id"] for r in reqs])
+            return {r["conversation_id"]: {"messages": [self._msg(9200 + i, self.now - 20)]}
+                    for i, r in enumerate(reqs)}
+
+        db.ex("INSERT INTO customer(id,name,grade,stage,owner,health,status,needs) VALUES(?,?,?,?,?,?,?,?)",
+              ("9101", "批量测试客户", "A", "实施中", "", 70, "健康", 0))
+        db.ex("UPDATE conversation SET customer_id='9101' WHERE conversation_id IN (?,?,?)", self.CIDS)
+        try:
+            with mock.patch.object(sync.wecom, "fetch_histories", new=fake, create=True):
+                res = sync.sync_customer("9101", 1)
+        finally:
+            db.ex("DELETE FROM customer WHERE id='9101'")
+        self.assertEqual(calls, [list(self.CIDS)])
+        self.assertEqual(res["saved"], 3)
+        self.assertEqual(res["failed"], 0)
+
+
+class WindowsBatchFetchCase(unittest.TestCase):
+    def test_fetch_histories_protocol_and_mapping(self):
+        captured = {}
+
+        def fake_run(args, timeout=600):
+            captured["args"] = list(args)
+            captured["timeout"] = timeout
+            with open(args[1], encoding="utf-8") as f:
+                captured["req"] = json.load(f)
+            with open(args[2], "w", encoding="utf-8") as f:
+                json.dump({"results": {
+                    "c1": {"messages": [{
+                        "local_id": 42, "send_time": 1700000000123, "content": "你好",
+                        "sender": "张三", "sender_id": "u9", "type_code": 1,
+                    }]},
+                    "c2": {"error": "读取失败"},
+                }}, f, ensure_ascii=False)
+            return {"ok": True, "groups": 2}
+
+        with mock.patch.object(wecom_win, "_run", side_effect=fake_run):
+            out = wecom_win.fetch_histories([
+                {"conversation_id": "c1", "since": 1700000000, "max_pages": 3, "page_size": 500},
+                {"conversation_id": "c2", "since": 0, "max_pages": None, "page_size": 500},
+                {"conversation_id": "c3", "since": 0, "max_pages": None, "page_size": 500},
+            ])
+        self.assertEqual(captured["args"][0], "sync-batch")
+        self.assertGreaterEqual(captured["timeout"], 600)
+        self.assertEqual([r["conversation_id"] for r in captured["req"]["requests"]], ["c1", "c2", "c3"])
+        self.assertEqual(captured["req"]["requests"][0]["since"], 1700000000)
+        self.assertEqual(out["c1"]["messages"][0]["message_id"], 42)
+        self.assertEqual(out["c1"]["messages"][0]["send_time"], 1700000000)
+        self.assertEqual(out["c1"]["messages"][0]["display_text"], "你好")
+        self.assertEqual(out["c2"]["error"], "读取失败")
+        self.assertIn("未返回", out["c3"]["error"])
+        self.assertFalse(os.path.exists(captured["args"][1]))
+        self.assertFalse(os.path.exists(captured["args"][2]))
+
+    def test_batch_helper_compacts_and_paginates(self):
+        import importlib.util
+        p = os.path.join(ROOT, "launcher", "windows", "wecom_batch.py")
+        spec = importlib.util.spec_from_file_location("wecom_batch_test", p)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        rows = [
+            {"local_id": 1, "send_time": 1700000002, "content": "c", "sender": "丙", "sender_id": "u3",
+             "type_code": 1, "_raw": b"x", "conversation": "g"},
+            {"local_id": 2, "send_time": 1700000001, "content": "b", "sender": "乙", "sender_id": "u2",
+             "type_code": 1},
+            {"local_id": 3, "send_time": 1700000000, "content": "a", "sender": "甲", "sender_id": "u1",
+             "type_code": 1},
+        ]
+
+        class FakeStore:
+            def __init__(self):
+                self.calls = []
+
+            def iter_messages(self, **kw):
+                self.calls.append(kw)
+                off, lim = kw["offset"], kw["limit"]
+                for r in rows[off:off + lim]:
+                    yield r
+
+        st = FakeStore()
+        out = mod._fetch_one(st, "g1", 1700000000, page_size=2, max_pages=10)
+        self.assertEqual([m["local_id"] for m in out], [1, 2, 3])
+        self.assertEqual(len(st.calls), 2)
+        self.assertEqual(st.calls[0]["conversation"], "g1")
+        self.assertEqual(st.calls[0]["since"], 1700000000)
+        self.assertTrue(st.calls[0]["descending"])
+        self.assertEqual(st.calls[1]["limit"], 2)
+        self.assertEqual(set(out[0].keys()),
+                         {"local_id", "send_time", "content", "sender", "sender_id", "type_code"})
+        self.assertNotIn("_raw", out[0])
+        # since=0（全部历史）不传 since 过滤，交给数据源从最新一路翻到底
+        self.assertEqual(mod._fetch_one(st, "g1", 0, page_size=10, max_pages=1)[0]["local_id"], 1)
+        self.assertIsNone(st.calls[-1]["since"])
 
 
 class KPRoleCase(unittest.TestCase):
@@ -1891,6 +2084,192 @@ class NativeFilePickerGuardCase(unittest.TestCase):
         self.assertIn(".file-pick-input{", css)
 
 
+class WindowsAutoConfigCase(unittest.TestCase):
+    """Windows 零配置数据源：自动识别 WXWork 根目录 / 历史账号 / 内置 wecom-agent，以及管理员兼容补丁。"""
+
+    def _make_data(self, root, acct, ts, sub=("Data",)):
+        d = os.path.join(root, acct, *sub)
+        os.makedirs(d, exist_ok=True)
+        mdb = os.path.join(d, "message.db")
+        with open(mdb, "wb") as f:
+            f.write(b"x")
+        os.utime(mdb, (ts, ts))
+        return d
+
+    def test_data_dir_detects_relocated_root_and_newest_account(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = os.path.join(td, "WXWork")
+            old = self._make_data(root, "111", 1700000000)
+            cur = self._make_data(root, "222", 1700000100)
+            # Backup / Data.*.old 即使更新也不应被选中
+            self._make_data(root, os.path.join("Backup", "999"), 1800000000)
+            self._make_data(root, "333", 1800000000, sub=("Data.177.old",))
+            env = {k: v for k, v in os.environ.items() if k not in ("WECOM_DATA_DIR", "WECOM_AGENT_DIR")}
+            with mock.patch.dict(os.environ, env, clear=True), \
+                 mock.patch.object(wecom_win, "_wxwork_roots", return_value=[root]):
+                with mock.patch.object(wecom_win.db, "load_settings", return_value={"wecom_data_dir": "", "wecom_agent_dir": ""}):
+                    self.assertEqual(os.path.normcase(wecom_win.data_dir()), os.path.normcase(cur))
+                # 手动保存的是 WXWork 根目录（如 D:\企微文件\WXWork）时，自动展开到最近活跃账号的 Data
+                with mock.patch.object(wecom_win.db, "load_settings", return_value={"wecom_data_dir": root, "wecom_agent_dir": ""}):
+                    self.assertEqual(os.path.normcase(wecom_win.data_dir()), os.path.normcase(cur))
+                # 手动保存的是账号目录 / Data 目录时也能正确定位
+                for saved in (os.path.join(root, "111"), old):
+                    with mock.patch.object(wecom_win.db, "load_settings", return_value={"wecom_data_dir": saved, "wecom_agent_dir": ""}):
+                        self.assertEqual(os.path.normcase(wecom_win.data_dir()), os.path.normcase(old))
+                # 自动识别写入的路径（wecom_data_dir_auto=True）下次仍重新扫描，跟随当前活跃账号
+                with mock.patch.object(wecom_win.db, "load_settings", return_value={"wecom_data_dir": old, "wecom_data_dir_auto": True, "wecom_agent_dir": ""}):
+                    self.assertEqual(os.path.normcase(wecom_win.data_dir()), os.path.normcase(cur))
+                # 用户手动保存的路径默认被尊重；点「重新自动识别」(force=True) 则忽略旧值重新扫描
+                with mock.patch.object(wecom_win.db, "load_settings", return_value={"wecom_data_dir": old, "wecom_data_dir_auto": False, "wecom_agent_dir": ""}):
+                    self.assertEqual(os.path.normcase(wecom_win.data_dir()), os.path.normcase(old))
+                    self.assertEqual(os.path.normcase(wecom_win.data_dir(force=True)), os.path.normcase(cur))
+                # 空结果不抛异常
+                with mock.patch.object(wecom_win, "_wxwork_roots", return_value=[]):
+                    with mock.patch.object(wecom_win.db, "load_settings", return_value={"wecom_data_dir": "", "wecom_agent_dir": ""}):
+                        self.assertIsNone(wecom_win.data_dir())
+
+    def test_agent_dir_prefers_bundled_vendor(self):
+        with tempfile.TemporaryDirectory() as td:
+            pkg = os.path.join(td, "pkg")
+            app_dir = os.path.join(pkg, "app")
+            vendor = os.path.join(pkg, "vendor", "wecom-agent", "decrypt", "windows")
+            other = os.path.join(td, "other-agent", "decrypt", "windows")
+            for d in (app_dir, vendor, other):
+                os.makedirs(d, exist_ok=True)
+            for d in (vendor, other):
+                for n in ("run.ps1", "wecom_win.py"):
+                    open(os.path.join(d, n), "w").write("x")
+            env = {k: v for k, v in os.environ.items() if k not in ("WECOM_DATA_DIR", "WECOM_AGENT_DIR")}
+            with mock.patch.dict(os.environ, env, clear=True), \
+                 mock.patch.object(wecom_win, "_HERE", app_dir), \
+                 mock.patch.object(wecom_win.db, "load_settings", return_value={"wecom_agent_dir": os.path.join(td, "other-agent")}):
+                self.assertEqual(os.path.normcase(wecom_win.agent_dir()), os.path.normcase(os.path.join(pkg, "vendor", "wecom-agent")))
+
+    def test_auto_configure_persists_detected_paths(self):
+        saved = {}
+        settings = {"wecom_agent_dir": "", "wecom_data_dir": ""}
+        with mock.patch.object(wecom_win, "agent_dir", return_value=r"D:\app\vendor\wecom-agent"), \
+             mock.patch.object(wecom_win, "data_dir", return_value=r"D:\WXWork\222\Data"), \
+             mock.patch.object(wecom_win.db, "load_settings", side_effect=lambda: dict(settings)), \
+             mock.patch.object(wecom_win.db, "save_settings", side_effect=lambda s: (saved.update(s), settings.update(s))):
+            info = wecom_win.auto_configure()
+        self.assertEqual(info, {"agent_dir": r"D:\app\vendor\wecom-agent", "data_dir": r"D:\WXWork\222\Data"})
+        self.assertEqual(saved.get("wecom_agent_dir"), r"D:\app\vendor\wecom-agent")
+        self.assertEqual(saved.get("wecom_data_dir"), r"D:\WXWork\222\Data")
+        self.assertTrue(saved.get("wecom_data_dir_auto"))
+
+    def test_friendly_error_translation(self):
+        self.assertIn("管理员", wecom_win._friendly_error("Elevated and service sessions are not permitted. At scope.ps1:19"))
+        self.assertIn("所有者", wecom_win._friendly_error("Data owner does not match current Windows user."))
+        self.assertIn("企业微信", wecom_win._friendly_error("Local authorization check failed."))
+
+    def test_run_strips_polluted_psmodulepath(self):
+        captured = {}
+
+        class Done:
+            returncode = 0
+            stdout = b'{"conversations": []}'
+            stderr = b""
+
+        def fake_run(cmd, **kw):
+            captured["env"] = kw.get("env") or {}
+            return Done()
+
+        env = dict(os.environ)
+        env["PSModulePath"] = r"C:\Program Files\PowerShell\7\Modules"
+        with tempfile.TemporaryDirectory() as td:
+            fake_py = os.path.join(td, "python.exe")
+            open(fake_py, "w").write("")
+            with mock.patch.dict(os.environ, env, clear=False), \
+                 mock.patch.object(wecom_win.sys, "executable", fake_py), \
+                 mock.patch.object(wecom_win, "agent_dir", return_value=r"C:\agent"), \
+                 mock.patch.object(wecom_win, "data_dir", return_value=r"D:\data"), \
+                 mock.patch.object(wecom_win, "_ps_exe", return_value="powershell.exe"), \
+                 mock.patch.object(wecom_win.subprocess, "run", side_effect=fake_run):
+                out = wecom_win._run(["conversations", "--limit", "1", "--json"])
+            self.assertTrue(captured["env"]["PATH"].lower().startswith(td.lower() + os.pathsep))
+        self.assertEqual(out, {"conversations": []})
+        self.assertTrue(captured["env"])
+        self.assertFalse(any(k.lower() == "psmodulepath" for k in captured["env"]))
+        self.assertEqual(captured["env"].get("WECOM_DATA_DIR"), r"D:\data")
+
+    def test_wecom_agent_admin_patch_is_idempotent(self):
+        import importlib.util
+        p = os.path.join(ROOT, "launcher", "windows", "patch_wecom_agent.py")
+        spec = importlib.util.spec_from_file_location("patch_wecom_agent_test", p)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as td:
+            win = os.path.join(td, "decrypt", "windows")
+            os.makedirs(win)
+            files = {
+                "scope.ps1": (
+                    "$identity = [Security.Principal.WindowsIdentity]::GetCurrent()\n"
+                    "$caller = $identity.User\n"
+                    "if ($Live -or $SubjectId -ne 0) {\n"
+                    "    $principal = [Security.Principal.WindowsPrincipal]::new($identity)\n"
+                    "    $session = [Diagnostics.Process]::GetCurrentProcess().SessionId\n"
+                    "    if ($session -le 0 -or $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {\n"
+                    "        throw 'Elevated and service sessions are not permitted.'\n"
+                    "    }\n"
+                    "}\n"
+                    "$owner = (Get-Acl -LiteralPath $path).GetOwner([Security.Principal.SecurityIdentifier])\n"
+                    "if (-not $caller.Equals($owner)) { throw 'Data owner does not match current Windows user.' }\n"
+                ),
+                "scope.py": (
+                    "        if win32ts.ProcessIdToSessionId(os.getpid()) <= 0 or shell.IsUserAnAdmin():\n"
+                    "            raise PermissionError(\"An unelevated desktop session is required\")\n"
+                    "        descriptor = security.GetFileSecurity(str(path), security.OWNER_SECURITY_INFORMATION)\n"
+                    "        if descriptor.GetSecurityDescriptorOwner() != caller:\n"
+                    "            raise PermissionError(\"File owner does not match current Windows user\")\n"
+                ),
+                "run.ps1": (
+                    "\ufeff# header\nparam([string[]]$Rest)\n$ErrorActionPreference = 'Stop'\n"
+                    "    $m.Groups[1].Value | python -X utf8 \"$here\\wecom_win.py\" @Rest\n"
+                    "    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n"
+                ),
+                "wecom_win.py": "def main():\n    key = bytes.fromhex(sys.stdin.readline(128).strip())\n",
+                "wecom_batch.py": "# batch helper\n",
+            }
+            for name, text in files.items():
+                with open(os.path.join(win, name), "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+            self.assertEqual(mod.main([td]), 0)
+            patched = {n: open(os.path.join(win, n), encoding="utf-8").read() for n in files}
+            self.assertNotIn("Elevated and service sessions are not permitted", patched["scope.ps1"])
+            self.assertIn("$isAdminMember", patched["scope.ps1"])
+            self.assertIn("S-1-5-32-544", patched["scope.ps1"])
+            self.assertIn("SessionId(os.getpid()) <= 0:", patched["scope.py"])
+            self.assertNotIn("IsUserAnAdmin()", patched["scope.py"])
+            self.assertIn("TokenGroups", patched["scope.py"])
+            self.assertIn("$OutputEncoding", patched["run.ps1"])
+            self.assertIn("sync-batch", patched["run.ps1"])
+            self.assertIn("wecom_batch.py", patched["run.ps1"])
+            self.assertIn('.lstrip("\\ufeff")', patched["wecom_win.py"])
+            self.assertEqual(patched["wecom_batch.py"], files["wecom_batch.py"])
+            # 旧版已打管理员补丁（含标记但没有 sync-batch）的 vendor 也能增量升级，且不重复加 OutputEncoding
+            legacy = (
+                "$ErrorActionPreference = 'Stop'\n"
+                "$OutputEncoding = [System.Text.UTF8Encoding]::new($false)\n"
+                "    $m.Groups[1].Value | python -X utf8 \"$here\\wecom_win.py\" @Rest\n"
+                "    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n"
+                "# CI-ADMIN-PATCH\n"
+            )
+            upgraded = mod.patch_run_ps1(legacy)
+            self.assertIn("sync-batch", upgraded)
+            self.assertEqual(upgraded.count("$OutputEncoding"), 1)
+            self.assertEqual(mod.patch_run_ps1(upgraded), upgraded)
+            # 第二次执行不重复改动（幂等）
+            self.assertEqual(mod.main([td]), 0)
+            again = {n: open(os.path.join(win, n), encoding="utf-8").read() for n in files}
+            self.assertEqual(patched, again)
+            # 上游代码变化 / 缺文件时显式失败，避免静默产出未打补丁的包
+            with tempfile.TemporaryDirectory() as td2:
+                os.makedirs(os.path.join(td2, "decrypt", "windows"))
+                with self.assertRaises(mod.PatchError):
+                    mod.patch_vendor(td2)
+
+
 class WindowsInstallerGuardCase(unittest.TestCase):
     """Windows 免安装压缩包回归守卫：内置运行时、wecom-agent、不写系统目录（数据在解压目录 app\\data）。"""
 
@@ -1899,7 +2278,9 @@ class WindowsInstallerGuardCase(unittest.TestCase):
         launcher = open(os.path.join(win_dir, "Launcher.cs"), encoding="utf-8").read()
         self.assertIn(r"runtime\\python\\python.exe", launcher)
         self.assertIn(r'psi.EnvironmentVariables["PATH"]', launcher)
-        script = open(os.path.join(win_dir, "build_zip.ps1"), encoding="utf-8").read()
+        with open(os.path.join(win_dir, "build_zip.ps1"), "rb") as f:
+            self.assertEqual(f.read(3), b"\xef\xbb\xbf")  # Windows PowerShell 5.1 需 UTF-8 BOM 才能正确解析中文
+        script = open(os.path.join(win_dir, "build_zip.ps1"), encoding="utf-8-sig").read()
         self.assertIn('客户洞察分析系统-$Version-Windows-x64.zip', script)
         self.assertIn('python-3.12.10-embed-amd64.zip', script)
         self.assertIn('pycryptodome', script)
@@ -1907,6 +2288,12 @@ class WindowsInstallerGuardCase(unittest.TestCase):
         self.assertIn(r"vendor\wecom-agent", script)
         self.assertIn('python312._pth', script)
         self.assertIn('CreateFromDirectory', script)
+        # 批量同步：构建时把 helper 放进 vendor，run.ps1 补丁加入 sync-batch 分发
+        self.assertIn("wecom_batch.py", script)
+        self.assertIn(r"decrypt\windows\wecom_batch.py", script)
+        self.assertTrue(os.path.isfile(os.path.join(win_dir, "wecom_batch.py")))
+        self.assertIn("def fetch_histories", open(os.path.join(ROOT, "app", "wecom_win.py"), encoding="utf-8").read())
+        self.assertIn("fetch_histories = _win.fetch_histories", open(os.path.join(ROOT, "app", "wecom.py"), encoding="utf-8").read())
         self.assertIn('免安装压缩包', script)
         self.assertFalse(os.path.exists(os.path.join(win_dir, "Setup.cs")))
         self.assertFalse(os.path.exists(os.path.join(win_dir, "build_installer.ps1")))
@@ -1919,6 +2306,131 @@ class WindowsInstallerGuardCase(unittest.TestCase):
         self.assertIn("xattr -dr com.apple.quarantine", src)
         self.assertIn("codesign --verify --deep --strict", src)
         self.assertIn("codesign --force --deep --sign -", src)
+
+class UpdateCheckCase(unittest.TestCase):
+    """GitHub Release 更新检测：版本比较、平台安装包选择、缓存、错误降级、接口与前端入口。"""
+
+    def setUp(self):
+        with srv._UPDATE_LOCK:
+            srv._UPDATE_CACHE["at"] = 0.0
+            srv._UPDATE_CACHE["val"] = None
+
+    def tearDown(self):
+        with srv._UPDATE_LOCK:
+            srv._UPDATE_CACHE["at"] = 0.0
+            srv._UPDATE_CACHE["val"] = None
+
+    @staticmethod
+    def _release(tag, url="https://github.com/lingxingwen-bot/lingxing-customer-insight/releases/tag/v9.9.9"):
+        return {
+            "tag_name": tag,
+            "name": "客户洞察分析系统 " + tag,
+            "html_url": url,
+            "published_at": "2027-01-01T10:00:00Z",
+            "body": "更新说明",
+            "assets": [
+                {"name": "客户洞察分析系统-%s-macOS-arm64.dmg" % tag.lstrip("v"), "browser_download_url": "https://example.com/mac.dmg"},
+                {"name": "客户洞察分析系统-%s-Windows-x64.zip" % tag.lstrip("v"), "browser_download_url": "https://example.com/win.zip"},
+            ],
+        }
+
+    def test_parse_version_and_asset_pick(self):
+        self.assertEqual(srv._parse_version("v0.29.5"), (0, 29, 5))
+        self.assertEqual(srv._parse_version(" 0.29.5-beta "), (0, 29, 5))
+        self.assertEqual(srv._parse_version("1.0"), (1, 0, 0))
+        self.assertIsNone(srv._parse_version("latest"))
+        self.assertGreater(srv._parse_version("0.30.0"), srv._parse_version("0.29.5"))
+        self.assertGreater(srv._parse_version("0.29.10"), srv._parse_version("0.29.9"))
+        assets = self._release("v9.9.9")["assets"]
+        self.assertEqual(srv._pick_release_asset(assets, "darwin"), "https://example.com/mac.dmg")
+        self.assertEqual(srv._pick_release_asset(assets, "win32"), "https://example.com/win.zip")
+        self.assertEqual(srv._pick_release_asset(assets, "linux"), "")
+        self.assertEqual(srv._pick_release_asset([], "darwin"), "")
+
+    def test_newer_release_flags_update_and_picks_platform_download(self):
+        with mock.patch.object(srv, "_fetch_github_latest_release", return_value=self._release("v9.9.9")) as m:
+            r = srv.api_update_check(force=True)
+        self.assertEqual(m.call_count, 1)
+        self.assertTrue(r["ok"])
+        self.assertTrue(r["has_update"])
+        self.assertEqual(r["latest_version"], "9.9.9")
+        self.assertEqual(r["tag_name"], "v9.9.9")
+        self.assertEqual(r["current_version"], srv.APP_VERSION)
+        self.assertEqual(r["release_url"], "https://github.com/lingxingwen-bot/lingxing-customer-insight/releases/tag/v9.9.9")
+        self.assertIn(r["download_url"], ("https://example.com/mac.dmg", "https://example.com/win.zip"))
+        # 非强制检查命中缓存，不再打 GitHub API
+        with mock.patch.object(srv, "_fetch_github_latest_release", return_value=self._release("v9.9.9")) as m2:
+            r2 = srv.api_update_check(force=False)
+        self.assertEqual(m2.call_count, 0)
+        self.assertTrue(r2.get("cached"))
+        self.assertTrue(r2["has_update"])
+        # force=1 绕过缓存重新拉取
+        with mock.patch.object(srv, "_fetch_github_latest_release", return_value=self._release("v" + srv.APP_VERSION)) as m3:
+            r3 = srv.api_update_check(force=True)
+        self.assertEqual(m3.call_count, 1)
+        self.assertFalse(r3.get("cached"))
+        self.assertFalse(r3["has_update"])
+
+    def test_same_or_older_release_no_update_and_error_degrades(self):
+        with mock.patch.object(srv, "_fetch_github_latest_release", return_value=self._release("v" + srv.APP_VERSION)):
+            r = srv.api_update_check(force=True)
+        self.assertTrue(r["ok"])
+        self.assertFalse(r["has_update"])
+        with mock.patch.object(srv, "_fetch_github_latest_release", return_value=self._release("v0.0.1")):
+            r2 = srv.api_update_check(force=True)
+        self.assertTrue(r2["ok"])
+        self.assertFalse(r2["has_update"])
+        with mock.patch.object(srv, "_fetch_github_latest_release", side_effect=urllib.error.URLError("network down")) as m:
+            e = srv.api_update_check(force=True)
+            self.assertFalse(e["ok"])
+            self.assertFalse(e["has_update"])
+            self.assertIn("无法连接 GitHub", e["error"])
+            self.assertIn("/releases/latest", e["release_url"])
+            self.assertEqual(m.call_count, 1)
+            # 失败结果短缓存，避免每次启动/点击都卡在网络超时
+            e2 = srv.api_update_check(force=False)
+            self.assertTrue(e2.get("cached"))
+            self.assertEqual(m.call_count, 1)
+
+    def test_update_route_and_status_version(self):
+        httpd = srv.ThreadingHTTPServer(("127.0.0.1", 0), srv.Handler)
+        port = httpd.server_address[1]
+        t = threading.Thread(target=httpd.serve_forever, daemon=True)
+        t.start()
+        try:
+            with mock.patch.object(srv, "_fetch_github_latest_release", return_value=self._release("v9.9.9")):
+                with urllib.request.urlopen("http://127.0.0.1:%d/api/update/check?force=1" % port, timeout=10) as resp:
+                    self.assertEqual(resp.status, 200)
+                    d = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(d["ok"])
+            self.assertTrue(d["has_update"])
+            self.assertEqual(d["latest_version"], "9.9.9")
+            with urllib.request.urlopen("http://127.0.0.1:%d/api/status" % port, timeout=10) as resp:
+                st = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(st.get("version"), srv.APP_VERSION)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_frontend_update_button_banner_and_help_guards(self):
+        html = open(os.path.join(APP, "static", "index.html"), encoding="utf-8").read()
+        self.assertIn('id="btnUpdate"', html)
+        self.assertIn('onclick="onUpdateClick()"', html)
+        self.assertIn('id="updateBanner"', html)
+        js = open(os.path.join(APP, "static", "app.js"), encoding="utf-8").read()
+        self.assertIn("/api/update/check", js)
+        self.assertIn("function onUpdateClick", js)
+        self.assertIn("function openUpdateRelease", js)
+        self.assertIn("openExternalUrl", js)
+        self.assertIn("messageHandlers.openExternal", js)
+        self.assertIn("releases/latest", js)
+        self.assertIn("如何检查更新 / 升级", js)
+        self.assertIn("checkUpdate(false, { startup: true })", js)
+        css = open(os.path.join(APP, "static", "style.css"), encoding="utf-8").read()
+        self.assertIn(".update-btn.has-update", css)
+        self.assertIn("#updateBanner.show", css)
+        self.assertIn("#updateBanner .ub-inner", css)
+
 
 if __name__ == "__main__":
     unittest.main()

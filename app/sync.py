@@ -210,33 +210,96 @@ def sync_messages(scope="today", job_id=None):
     errors = []
     touched = []            # 本次拉到新消息的客户（供「同步并分析」自动触发分析）
     seen_cust = set()
-    for row in pending:
-        try:
-            batch = fetch_messages(row["conversation_id"], since)
-            saved += _save_messages(row["customer_id"], row["conversation_id"], batch)
-        except Exception as e:
-            failed += 1
-            msg = str(e) or e.__class__.__name__
-            if len(errors) < 3:
-                errors.append(msg)
+    batch_fetch = getattr(wecom, "fetch_histories", None)
+    if callable(batch_fetch) and pending:
+        # Windows：wecom-agent 每次调用都要重新取密钥 + 解密整库（固定 ~30s），逐群调用会让
+        # 每个群都付一次这笔开销；这里把多个群合并成一次调用，只取一次密钥、只解密一次。
+        chunk_size = max(1, int(getattr(wecom, "BATCH_MAX_CONVS", 120) or 120))
+        for start in range(0, total, chunk_size):
+            chunk = pending[start:start + chunk_size]
+            if job_id:
+                jobs.update(job_id, total=total, done=done, failed=failed,
+                            detail="批量读取聊天记录（%d-%d / %d 个群）…" % (start + 1, start + len(chunk), total))
+            reqs = [{
+                "conversation_id": row["conversation_id"],
+                "since": since,
+                "max_pages": None,
+                "page_size": getattr(wecom, "PAGE_SIZE", 100),
+            } for row in chunk]
+            try:
+                got = batch_fetch(reqs) or {}
+            except Exception as e:
+                msg = str(e) or e.__class__.__name__
+                for row in chunk:
+                    failed += 1
+                    if len(errors) < 3:
+                        errors.append(msg)
+                    done += 1
+                    if job_id:
+                        jobs.update(job_id, done=done, failed=failed, detail="同步消息 %d/%d" % (done, total))
+                if wecom.is_fatal_error(msg):
+                    raise wecom.WecomError(msg)
+                continue
+            for row in chunk:
+                cid = row["conversation_id"]
+                item = got.get(cid)
+                if item is None:
+                    err = "批量读取未返回该群结果"
+                elif item.get("error"):
+                    err = str(item.get("error"))
+                else:
+                    try:
+                        saved += _save_messages(row["customer_id"], cid, item.get("messages") or [])
+                    except Exception as e:
+                        err = str(e) or e.__class__.__name__
+                    else:
+                        db.ex(
+                            "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
+                            (row["last_message_id"], since, cid),
+                        )
+                        if row["customer_id"] not in seen_cust:
+                            seen_cust.add(row["customer_id"])
+                            touched.append(row["customer_id"])
+                        done += 1
+                        if job_id:
+                            jobs.update(job_id, done=done, failed=failed, detail="同步消息 %d/%d" % (done, total))
+                        continue
+                failed += 1
+                if len(errors) < 3:
+                    errors.append(err)
+                done += 1
+                if job_id:
+                    jobs.update(job_id, done=done, failed=failed, detail="同步消息 %d/%d" % (done, total))
+                if wecom.is_fatal_error(err):
+                    raise wecom.WecomError(err)
+    else:
+        for row in pending:
+            try:
+                batch = fetch_messages(row["conversation_id"], since)
+                saved += _save_messages(row["customer_id"], row["conversation_id"], batch)
+            except Exception as e:
+                failed += 1
+                msg = str(e) or e.__class__.__name__
+                if len(errors) < 3:
+                    errors.append(msg)
+                done += 1
+                if job_id:
+                    jobs.update(job_id, done=done, failed=failed, detail="同步消息 %d/%d" % (done, total))
+                # 权限不足 / 数据源不可用 / 企微没开等是全局性错误：立即中止，避免空跑数百个群还误报成功
+                if wecom.is_fatal_error(msg):
+                    raise wecom.WecomError(msg)
+                continue
+            # 只有拉取成功才标记「已同步到 last_message_id」；失败的群下次还会重试
+            db.ex(
+                "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
+                (row["last_message_id"], since, row["conversation_id"]),
+            )
+            if row["customer_id"] not in seen_cust:
+                seen_cust.add(row["customer_id"])
+                touched.append(row["customer_id"])
             done += 1
             if job_id:
                 jobs.update(job_id, done=done, failed=failed, detail="同步消息 %d/%d" % (done, total))
-            # 权限不足 / 数据源不可用 / 企微没开等是全局性错误：立即中止，避免空跑数百个群还误报成功
-            if wecom.is_fatal_error(msg):
-                raise wecom.WecomError(msg)
-            continue
-        # 只有拉取成功才标记「已同步到 last_message_id」；失败的群下次还会重试
-        db.ex(
-            "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
-            (row["last_message_id"], since, row["conversation_id"]),
-        )
-        if row["customer_id"] not in seen_cust:
-            seen_cust.add(row["customer_id"])
-            touched.append(row["customer_id"])
-        done += 1
-        if job_id:
-            jobs.update(job_id, done=done, failed=failed, detail="同步消息 %d/%d" % (done, total))
     if total and failed == total:
         raise wecom.WecomError("全部 %d 个群同步失败：%s" % (total, errors[0] if errors else "未知错误"))
     # 同步聊天记录后立即刷新客户侧 KP（纯本地：成员缓存 + 聊天发言人统计，不额外调企微接口）
@@ -269,22 +332,65 @@ def sync_customer(cid, days=14):
     saved = 0
     failed = 0
     errors = []
-    for r in convs:
-        try:
-            batch = fetch_messages(r["conversation_id"], since)
-            saved += _save_messages(cid, r["conversation_id"], batch)
-        except Exception as e:
-            failed += 1
-            msg = str(e) or e.__class__.__name__
-            if len(errors) < 3:
-                errors.append(msg)
-            if wecom.is_fatal_error(msg):
-                raise wecom.WecomError(msg)
-            continue
-        db.ex(
-            "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
-            (r["last_message_id"], since, r["conversation_id"]),
-        )
+    batch_fetch = getattr(wecom, "fetch_histories", None)
+    if callable(batch_fetch) and convs:
+        chunk_size = max(1, int(getattr(wecom, "BATCH_MAX_CONVS", 120) or 120))
+        for start in range(0, len(convs), chunk_size):
+            chunk = convs[start:start + chunk_size]
+            try:
+                got = batch_fetch([{
+                    "conversation_id": r["conversation_id"],
+                    "since": since,
+                    "max_pages": None,
+                    "page_size": getattr(wecom, "PAGE_SIZE", 100),
+                } for r in chunk]) or {}
+            except Exception as e:
+                msg = str(e) or e.__class__.__name__
+                if wecom.is_fatal_error(msg):
+                    raise wecom.WecomError(msg)
+                failed += len(chunk)
+                if len(errors) < 3:
+                    errors.append(msg)
+                continue
+            for r in chunk:
+                item = got.get(r["conversation_id"])
+                if item is None:
+                    err = "批量读取未返回该群结果"
+                elif item.get("error"):
+                    err = str(item.get("error"))
+                else:
+                    try:
+                        saved += _save_messages(cid, r["conversation_id"], item.get("messages") or [])
+                    except Exception as e:
+                        err = str(e) or e.__class__.__name__
+                    else:
+                        db.ex(
+                            "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
+                            (r["last_message_id"], since, r["conversation_id"]),
+                        )
+                        continue
+                failed += 1
+                if len(errors) < 3:
+                    errors.append(err)
+                if wecom.is_fatal_error(err):
+                    raise wecom.WecomError(err)
+    else:
+        for r in convs:
+            try:
+                batch = fetch_messages(r["conversation_id"], since)
+                saved += _save_messages(cid, r["conversation_id"], batch)
+            except Exception as e:
+                failed += 1
+                msg = str(e) or e.__class__.__name__
+                if len(errors) < 3:
+                    errors.append(msg)
+                if wecom.is_fatal_error(msg):
+                    raise wecom.WecomError(msg)
+                continue
+            db.ex(
+                "UPDATE conversation SET synced_last_id=?, synced_since=? WHERE conversation_id=?",
+                (r["last_message_id"], since, r["conversation_id"]),
+            )
     if convs and failed == len(convs):
         raise wecom.WecomError("该客户的 %d 个群全部同步失败：%s" % (len(convs), errors[0] if errors else "未知错误"))
     try:

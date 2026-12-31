@@ -1,4 +1,4 @@
-# 客户洞察分析系统 · Windows 绿色压缩包构建脚本
+﻿# 客户洞察分析系统 · Windows 绿色压缩包构建脚本
 # 用法（在 Windows 上，仓库根目录或任意目录）：
 #   powershell -ExecutionPolicy Bypass -File launcher\windows\build_zip.ps1
 # 可选参数：
@@ -132,7 +132,13 @@ Copy-Item -Recurse -LiteralPath $AgentSrc -Destination $VendorDst
 Get-ChildItem -LiteralPath $VendorDst -Force -Directory -Filter '.git' | ForEach-Object {
     Remove-Item -Recurse -Force -LiteralPath $_.FullName
 }
-Write-Output "[4/5] wecom-agent 已内置"
+# 4.0) 放入批量同步辅助脚本（run.ps1 补丁的 sync-batch 分支会调用它）
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'wecom_batch.py') -Destination (Join-Path $VendorDst 'decrypt\windows\wecom_batch.py') -Force
+# 4.1) 给内置 wecom-agent 打管理员兼容补丁（允许管理员交互会话 + Administrators 属主目录 + 密钥 BOM 容错 + 批量同步分发）
+$PatchScript = Join-Path $PSScriptRoot 'patch_wecom_agent.py'
+& $PipPython $PatchScript $VendorDst
+if ($LASTEXITCODE -ne 0) { throw 'wecom-agent 管理员兼容补丁执行失败' }
+Write-Output "[4/5] wecom-agent 已内置并应用管理员兼容补丁与批量同步补丁"
 
 # 5) 写入使用说明并压缩绿色包（解压后为单层文件夹，不写系统目录、不需要安装）
 @"
@@ -142,7 +148,10 @@ Write-Output "[4/5] wecom-agent 已内置"
 双击文件夹里的「客户洞察分析系统.exe」即可启动。
 数据与设置保存在解压目录下的 app\data，不写入 C 盘其他位置；如需移动请整体移动文件夹。
 首次启动如出现 Windows SmartScreen 提示，点击「更多信息」→「仍要运行」。
-本机需已安装并登录企业微信桌面端，不要用管理员身份运行本系统。
+本机需已安装并登录企业微信桌面端；管理员身份运行也可正常使用。
+
+已内置 wecom-agent 与 Python 运行时，并自动识别企业微信数据目录（支持迁移到 D 盘等目录、多账号自动选最近活跃账号），无需手动填写目录；
+在「数据接入与设置」点「检测数据源」即可确认是否就绪。
 
 首次使用建议先在「客户列表」用 Excel 导入客户ID、实施负责人、客户等级、客户地区等信息；
 在「数据接入与设置」配置 API Key 后即可开始 AI 分析。

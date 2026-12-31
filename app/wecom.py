@@ -121,6 +121,11 @@ def resolved():
     return {}
 
 
+def auto_configure(force=False):
+    """自动识别并写回数据源配置（仅 Windows 实现，macOS 空操作）。"""
+    return {}
+
+
 def test_connection():
     """设置页「检测数据源」：macOS 真读一次会话列表，确保完全磁盘访问权限可用。"""
     try:
@@ -147,8 +152,11 @@ if sys.platform == "win32":
     doctor = _win.doctor
     conversations = _win.conversations
     history = _win.history
+    fetch_histories = _win.fetch_histories
     members = _win.members
     binary_label = _win.binary_label
     resolved = _win.resolved
+    auto_configure = _win.auto_configure
     test_connection = _win.test_connection
     PAGE_SIZE = _win.PAGE_SIZE
+    BATCH_MAX_CONVS = _win.BATCH_MAX_CONVS

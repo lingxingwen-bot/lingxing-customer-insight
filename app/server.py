@@ -15,7 +15,9 @@ import re
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -36,11 +38,20 @@ import wecom  # noqa: E402
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TZ = datetime.timezone(datetime.timedelta(hours=8))
 APP_NAME = "customer-insight"
-APP_VERSION = "0.29.3"
+APP_VERSION = "0.29.6"
 
 _DOCTOR_CACHE = {"at": 0, "val": None}
 _DOCTOR_LOCK = threading.Lock()
 _START_LOCK = threading.Lock()
+
+# GitHub 更新检测：以仓库最新 Release 的版本号为准
+GITHUB_REPO = "lingxingwen-bot/lingxing-customer-insight"
+GITHUB_RELEASES_LATEST = "https://github.com/%s/releases/latest" % GITHUB_REPO
+GITHUB_API_LATEST = "https://api.github.com/repos/%s/releases/latest" % GITHUB_REPO
+UPDATE_CACHE_TTL = 600
+UPDATE_CACHE_TTL_ERR = 60
+_UPDATE_CACHE = {"at": 0.0, "val": None}
+_UPDATE_LOCK = threading.Lock()
 
 
 class BadRequest(ValueError):
@@ -137,8 +148,115 @@ def api_status():
     last_sync = dict(last) if last else None
     return {"wecom": wecom_status(), "counts": counts, "model": model_status(), "last_sync": last_sync,
             "last_sync_job": jobs.latest("sync"), "last_analyze_job": jobs.latest("analyze"),
-            "platform": sys.platform,
+            "platform": sys.platform, "version": APP_VERSION,
             "onboarding_seen": bool(db.load_settings().get("onboarding_seen"))}
+
+
+# ---------------------------------------------------------------- GitHub 更新检测
+
+def _parse_version(v):
+    """解析 0.29.5 / v0.29.5 / 0.29.5-beta 这类版本号，返回 (major, minor, patch)。"""
+    m = re.match(r"^\s*[vV]?(\d+)(?:\.(\d+))?(?:\.(\d+))?", str(v or ""))
+    if not m:
+        return None
+    return tuple(int(x or 0) for x in m.groups())
+
+
+def _pick_release_asset(assets, platform=None):
+    """按当前平台从 Release assets 里选安装包下载地址；找不到时返回空串（由调用方回退到 Release 页面）。"""
+    plat = platform or sys.platform
+    if plat == "darwin":
+        suffix = "-macos-arm64.dmg"
+    elif plat in ("win32", "windows"):
+        suffix = "-windows-x64.zip"
+    else:
+        return ""
+    for a in assets or []:
+        name = str(a.get("name") or "").strip().lower()
+        if name.endswith(suffix):
+            return str(a.get("browser_download_url") or "")
+    return ""
+
+
+def _update_error_text(exc):
+    s = str(exc or "")
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code in (403, 429):
+            return "GitHub API 访问受限（可能触发频率限制），请稍后重试"
+        if exc.code == 404:
+            return "GitHub 上暂未找到已发布的 Release 版本"
+        return "GitHub 返回错误 HTTP %s" % exc.code
+    if isinstance(exc, urllib.error.URLError) or "timed out" in s.lower() or "timeout" in s.lower():
+        return "无法连接 GitHub，请检查网络后重试"
+    return s[:200] or "检查更新失败"
+
+
+def _fetch_github_latest_release():
+    req = urllib.request.Request(
+        GITHUB_API_LATEST,
+        headers={
+            "User-Agent": "lingxing-customer-insight/%s" % APP_VERSION,
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=6) as resp:
+        raw = resp.read().decode("utf-8", "replace")
+    return json.loads(raw)
+
+
+def api_update_check(force=False):
+    """检查 GitHub 最新 Release 是否有比当前版本更新的版本；异常不抛出，返回 ok:false。"""
+    now = time.time()
+    with _UPDATE_LOCK:
+        cached = _UPDATE_CACHE.get("val")
+        cached_at = float(_UPDATE_CACHE.get("at") or 0)
+    if not force and cached is not None:
+        ttl = UPDATE_CACHE_TTL if cached.get("ok") else UPDATE_CACHE_TTL_ERR
+        if now - cached_at < ttl:
+            out = dict(cached)
+            out["cached"] = True
+            return out
+    try:
+        data = _fetch_github_latest_release()
+        if not isinstance(data, dict):
+            raise ValueError("GitHub 返回内容格式异常")
+        tag = str(data.get("tag_name") or "").strip()
+        remote = _parse_version(tag)
+        cur = _parse_version(APP_VERSION)
+        if not remote:
+            raise ValueError("无法解析 GitHub 最新版本号：%s" % (tag or "空"))
+        assets = data.get("assets") or []
+        release_url = str(data.get("html_url") or "").strip() or GITHUB_RELEASES_LATEST
+        out = {
+            "ok": True,
+            "current_version": APP_VERSION,
+            "latest_version": ".".join(str(x) for x in remote),
+            "tag_name": tag or ("v" + ".".join(str(x) for x in remote)),
+            "has_update": bool(cur and remote > cur),
+            "release_url": release_url,
+            "download_url": _pick_release_asset(assets) or release_url,
+            "release_name": str(data.get("name") or tag or ""),
+            "published_at": str(data.get("published_at") or ""),
+            "notes": str(data.get("body") or "")[:1200],
+            "repo_url": "https://github.com/%s" % GITHUB_REPO,
+            "checked_at": int(now),
+            "cached": False,
+        }
+    except Exception as e:
+        out = {
+            "ok": False,
+            "current_version": APP_VERSION,
+            "has_update": False,
+            "release_url": GITHUB_RELEASES_LATEST,
+            "download_url": GITHUB_RELEASES_LATEST,
+            "repo_url": "https://github.com/%s" % GITHUB_REPO,
+            "error": _update_error_text(e),
+            "checked_at": int(now),
+            "cached": False,
+        }
+    with _UPDATE_LOCK:
+        _UPDATE_CACHE.update({"at": time.time(), "val": out})
+    return out
 
 
 def _param_list(params, name):
@@ -1341,6 +1459,12 @@ def api_training_plan(params):
 
 
 def api_settings_get():
+    # Windows 版：每次读取设置前自动识别并写回 wecom-agent / 企业微信数据目录，用户无需手工填写
+    if sys.platform == "win32":
+        try:
+            wecom.auto_configure()
+        except Exception:
+            pass
     s = db.load_settings()
     return {
         "provider": s.get("provider"),
@@ -1392,6 +1516,9 @@ def api_settings_save(body):
     for k in ("wecom_agent_dir", "wecom_data_dir"):
         if k in body:
             s[k] = str(body.get(k) or "").strip()
+    if "wecom_data_dir" in body and body.get("wecom_manual"):
+        # 设置页「保存手动目录」= 用户显式指定，后续不再被自动识别覆盖（检测数据源时的临时保存不算）
+        s["wecom_data_dir_auto"] = False
     if isinstance(body.get("amap_key"), str) and body["amap_key"].strip():
         s["amap_key"] = body["amap_key"].strip()
     if body.get("clear_amap_key"):
@@ -1399,6 +1526,17 @@ def api_settings_save(body):
     db.save_settings(s)
     if "wecom_agent_dir" in body or "wecom_data_dir" in body:
         _DOCTOR_CACHE.update({"at": 0, "val": None})
+    return api_settings_get()
+
+
+def api_wecom_auto():
+    """设置页「重新自动识别」：重新扫描并写回 wecom-agent / 企业微信数据目录（忽略旧的保存值）。"""
+    if sys.platform == "win32":
+        try:
+            wecom.auto_configure(force=True)
+        except Exception:
+            pass
+    _DOCTOR_CACHE.update({"at": 0, "val": None})
     return api_settings_get()
 
 
@@ -1579,6 +1717,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({"ok": True, "app": APP_NAME, "version": APP_VERSION, "pid": os.getpid()})
             if method == "GET" and path == "/api/status":
                 return self._send_json(api_status())
+            if method == "GET" and path == "/api/update/check":
+                force = str((params.get("force") or ["0"])[0]).lower() in ("1", "true", "yes")
+                return self._send_json(api_update_check(force=force))
             if method == "GET" and path == "/api/dashboard":
                 return self._send_json(api_dashboard(params))
             if method == "GET" and path == "/api/map/customers":
@@ -1839,6 +1980,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(api_onboarding_seen())
             if method == "POST" and path == "/api/settings/test-wecom":
                 return self._send_json(api_wecom_test())
+            if method == "POST" and path == "/api/settings/auto-wecom":
+                return self._send_json(api_wecom_auto())
             if method == "POST" and path == "/api/map/geocode":
                 return self._send_json(api_map_geocode(body))
             if method == "POST" and path == "/api/map/test":
@@ -1898,6 +2041,12 @@ def main():
         except Exception:
             pass
     db.init()
+    # Windows 版：启动即自动识别 wecom-agent 与企微数据目录并写回设置（零配置）
+    if sys.platform == "win32":
+        try:
+            wecom.auto_configure()
+        except Exception:
+            pass
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     # 记录进程号，供启动程序 / 排查使用
     try:

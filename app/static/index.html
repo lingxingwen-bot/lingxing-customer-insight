@@ -48,11 +48,13 @@
       <div class="crumb"><span id="crumbGroup">工作区</span><i>/</i><b id="crumbName">工作台总览</b></div>
       <div class="topbar-right">
         <div class="search" id="topSearch" onclick="focusCustomerSearch()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>搜索客户名称 / ID…</span><kbd>/</kbd></div>
+        <button class="btn sm update-btn" id="btnUpdate" onclick="onUpdateClick()" title="检查 GitHub 最新版本">⬆ 检查更新</button>
         <button class="btn sm" id="btnHelp" onclick="openHelp()" title="查看系统使用帮助">📖 帮助</button>
         <button class="btn sm" id="btnTopSync" onclick="startSync('today')">⟳ 同步今日</button>
         <div class="avatar">黄</div>
       </div>
     </header>
+    <div id="updateBanner"></div>
     <div id="jobBanner"></div>
     <div class="view" id="view"><div class="empty"><span class="spin"></span>加载中…</div></div>
   </main>
