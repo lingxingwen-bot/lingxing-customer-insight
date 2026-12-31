@@ -17,13 +17,13 @@
 
 下载 **2 个文件**：
 
-1. **`客户洞察分析系统-0.29.3-macOS-arm64.dmg`** —— macOS 安装包
-2. **`一键修复并打开客户洞察分析系统.command`** —— 首次安装 / 打开助手
+1. **`lingxing-customer-insight-0.29.3-macOS-arm64.dmg`** —— macOS 安装包
+2. **`lingxing-customer-insight-0.29.3-macOS-repair.command`** —— 首次安装 / 打开助手
 
 使用步骤：
 
 1. 双击 DMG，把「客户洞察分析系统.app」拖进「应用程序」；
-2. 回到下载文件夹，**右键点击 `一键修复并打开客户洞察分析系统.command` → 打开**（首次这样打开，允许终端运行脚本）；
+2. 回到下载文件夹，**右键点击 `lingxing-customer-insight-0.29.3-macOS-repair.command` → 打开**（首次这样打开，允许终端运行脚本）；
 3. 脚本会自动清除 macOS 下载隔离属性、校验签名（必要时本机重新 ad-hoc 签名）并打开 App；
 4. App 首次启动会引导开启「完全磁盘访问权限」，按提示到「系统设置 → 隐私与安全性 → 完全磁盘访问权限」勾选本 App 即可。
 
@@ -33,9 +33,9 @@
 
 下载 **1 个文件**：
 
-1. **`客户洞察分析系统-0.29.3-Windows-x64-Setup.exe`** —— Windows 安装包
+1. **`lingxing-customer-insight-0.29.3-Windows-x64.zip`** —— Windows 免安装压缩包
 
-使用步骤：双击运行安装程序，自动安装并创建桌面快捷方式（内置 Python 3.12 运行时与 wecom-agent，无需自己安装 Python）。首次运行如出现 Windows SmartScreen 提示，点击「更多信息」→「仍要运行」。本机需已安装并登录企业微信桌面端，不要用管理员身份运行本系统。
+使用步骤：下载后**解压到任意目录**（例如 `D:\客户洞察分析系统`，可自由选择位置，不会直接安装到 C 盘），双击文件夹里的「客户洞察分析系统.exe」即可启动。压缩包已内置 Python 3.12 运行时与 wecom-agent，无需自己安装 Python；数据与设置保存在解压目录 `app\data`，不写入系统目录。首次运行如出现 Windows SmartScreen 提示，点击「更多信息」→「仍要运行」。本机需已安装并登录企业微信桌面端，不要用管理员身份运行本系统。
 
 ---
 
@@ -131,7 +131,7 @@
 
 - **macOS 安装版**：无需安装 Python、Chrome 或 wecom-local —— 内置 Python 3.12 运行时、后端、界面和 `wecom-local`；只需本机已安装并登录 **企业微信桌面端**
 - **macOS 首次使用**：在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中开启 **客户洞察分析系统**（App 首次启动会弹出引导窗口，点「打开系统设置」按提示开启后点「重新检测」；该权限用于读取企业微信本地聊天记录）
-- Windows：推荐使用下方「Windows 版」的一键安装包（内置 Python 3.12 运行时与 wecom-agent，无需自己安装 Python）；源码方式仍需要本机 Python 3.10+ 与 wecom-agent
+- Windows：推荐使用下方「Windows 版」的免安装压缩包（内置 Python 3.12 运行时与 wecom-agent，无需自己安装 Python、不会强制安装到 C 盘）；源码方式仍需要本机 Python 3.10+ 与 wecom-agent
 - 源码调试 / 自行构建：Python 3.9+（纯标准库，无第三方依赖）；构建 macOS App 需要 Xcode 命令行工具（`swiftc`）和 `~/.local/bin/wecom-local`
 - 一个大模型 API Key（豆包火山方舟 / DeepSeek / OpenAI / 通义千问 / 任意 OpenAI 兼容接口；暂不配可以先用内置「演示模型」体验）
 
@@ -144,7 +144,7 @@ git clone https://github.com/lingxingwen-bot/lingxing-customer-insight.git
 | 系统 | 启动方式 | 说明 |
 | --- | --- | --- |
 | **macOS** | 安装包 `dist/客户洞察分析系统-0.29.3-macOS-arm64.dmg` → 拖入「应用程序」→ 双击 | 独立原生 App（Swift + 内置 WKWebView 窗口），已内置 Python 3.12 运行时、后端、界面与 `wecom-local`，不依赖项目目录 / 终端 / 外部浏览器；首次启动需按窗口引导开启「完全磁盘访问权限」；数据保存在 `~/Library/Application Support/LingxingCustomerInsight/data` |
-| **Windows** | 安装包 `dist/客户洞察分析系统-0.29.3-Windows-x64-Setup.exe` → 双击安装 → 桌面快捷方式启动 | 安装到 `%LOCALAPPDATA%\Programs\LingxingCustomerInsight`，内置 Python 3.12 运行时、应用代码与 `wecom-agent`，无需自己安装 Python；自动创建桌面 / 开始菜单快捷方式；覆盖安装保留 `app\data` 数据 |
+| **Windows** | 免安装压缩包 `dist/客户洞察分析系统-0.29.3-Windows-x64.zip` → 解压到任意目录 → 双击「客户洞察分析系统.exe」 | 不安装、不写系统目录；内置 Python 3.12 运行时、应用代码与 `wecom-agent`，无需自己安装 Python；数据保存在解压目录 `app\data`，可整体移动到任意盘符 |
 | 两端通用 | 页面左下角「⏻ 退出系统」 | 关闭本地服务并退出；下次使用重新双击启动程序即可 |
 
 macOS 端行为：App 启动时先检查端口 `8766` 上是否已有本版本本地服务，没有就由 App 主进程启动内置 Python 后端（保持父子进程关系，完全磁盘访问权限归属整个 App），就绪后用内置 WebKit 窗口加载；页面左下角「⏻ 退出系统」会关闭后端并退出 App。日志在 `~/Library/Application Support/LingxingCustomerInsight/data/launcher.log`。首次启动会运行权限预检：缺少完全磁盘访问权限时弹出「权限与数据源」窗口，点「打开系统设置」勾选本应用，再回来点「重新检测」即可。菜单栏「客户洞察分析系统 → 权限与数据源…」可随时重新检测。
@@ -156,8 +156,8 @@ Windows 端行为：探测 `http://127.0.0.1:8765/api/health` → 已在运行�
 - 同事安装时提示「已损坏，移到废纸篓」：Ad-hoc App 无法在启动前自行通过 Gatekeeper 验证（签名检查发生在 App 代码运行之前），请把 `dist/一键修复并打开客户洞察分析系统.command` 和 DMG 一起发给同事；对方先把 App 拖入「应用程序」，再右键该 `.command` 文件选择「打开」（或在终端执行 `bash 一键修复并打开客户洞察分析系统.command`）。脚本会清除 `com.apple.quarantine`、校验签名（不通过时本机重新 ad-hoc 签名）并自动打开 App。彻底解决需配置 Apple Developer ID 签名与公证。
 - 进阶 / 调试仍可用命令行：`python3 app/server.py`（macOS 也可 `./start.sh`；Windows 的 `start.bat` 保留作控制台方式）。Windows 端口 / Python 路径可用环境变量覆盖：`CI_PORT`、`CI_PYTHON`、`CI_NO_BROWSER=1`。
 - 回归测试：`python3 -m unittest discover -s tests -v`（不依赖网络 / 企微 / API Key，覆盖同步失败处理、聊天分页、CSV 导入、设置与安全边界等）。
-- 源码在 `launcher/`：`launcher/mac/`（`AppMain.swift` 原生启动器 + `Info.plist` + `build.sh` + `install.sh`）、`launcher/windows/`（`Launcher.cs` + `build.bat` 编译启动程序，`Setup.cs` + `build_installer.ps1` 构建 Windows 一键安装包；均用 Windows 自带 .NET Framework `csc.exe`，无需额外依赖）、`launcher/icon/`（图标）。
-- Windows 安装包构建：在 Windows 上运行 `powershell -ExecutionPolicy Bypass -File launcher\windows\build_installer.ps1`（需要本机一个带 pip 的 Python 来下载 `pycryptodome` / `pywin32` wheel；脚本会自动下载 Python 3.12.10 便携运行时、克隆 wecom-agent 并打包，输出到 `dist/客户洞察分析系统-<版本>-Windows-x64-Setup.exe`）。
+- 源码在 `launcher/`：`launcher/mac/`（`AppMain.swift` 原生启动器 + `Info.plist` + `build.sh` + `install.sh` + `一键修复并打开.command`）、`launcher/windows/`（`Launcher.cs` + `build.bat` 编译启动程序，`build_zip.ps1` 构建 Windows 绿色压缩包；均用 Windows 自带 .NET Framework `csc.exe`，无需额外依赖）、`launcher/icon/`（图标）。
+- Windows 压缩包构建：在 Windows 上运行 `powershell -ExecutionPolicy Bypass -File launcher\windows\build_zip.ps1`（需要本机一个带 pip 的 Python 来下载 `pycryptodome` / `pywin32` wheel；脚本会自动下载 Python 3.12.10 便携运行时、克隆 wecom-agent 并打包，输出到 `dist/客户洞察分析系统-<版本>-Windows-x64.zip`；该 zip 解压后是单层文件夹，无需安装）。
 - Windows 从浏览器直接下载 zip：若被杀毒软件拦截，可用 `start.bat` 兜底。
 
 数据（macOS 安装版在 `~/Library/Application Support/LingxingCustomerInsight/data/`；源码调试版在 `app/data/`，已 gitignore，绝不入库）：
@@ -249,13 +249,13 @@ app/
 
 ## Windows 版（v0.9.1）
 
-### 一键安装包（推荐，v0.29.3 起）
+### 免安装压缩包（推荐，v0.29.3 起）
 
-Windows 10 / 11 x64 用户直接使用 `dist/客户洞察分析系统-0.29.3-Windows-x64-Setup.exe`：
+Windows 10 / 11 x64 用户直接使用 `dist/客户洞察分析系统-0.29.3-Windows-x64.zip`（GitHub Release 文件名 `lingxing-customer-insight-0.29.3-Windows-x64.zip`）：
 
-- 双击运行安装程序，安装到 `%LOCALAPPDATA%\Programs\LingxingCustomerInsight`，自动创建桌面与开始菜单快捷方式；
+- **绿色免安装**：解压到任意目录（如 `D:\客户洞察分析系统`），双击其中的「客户洞察分析系统.exe」启动，不写系统目录、不会强制安装到 C 盘；
 - 内置 Python 3.12 运行时、应用代码与 `vendor\wecom-agent`（以及 wecom-agent 所需的 `pycryptodome` / `pywin32`），**不需要自己安装 Python 或克隆 wecom-agent**；
-- 覆盖安装会保留 `app\data` 下的数据库与设置；如检测到系统正在运行，会提示先在页面左下角「退出系统」后再安装；
+- 数据与设置保存在解压目录 `app\data`；升级时把新压缩包解压覆盖到原目录即可，已有数据保留；移动程序时整体移动解压文件夹；
 - 首次运行如出现 Windows SmartScreen 提示，点击「更多信息」→「仍要运行」；
 - 仍只需本机已安装并登录企业微信桌面端（不要用管理员身份运行本系统）。
 
@@ -367,7 +367,7 @@ git clone https://github.com/lingxingwen-bot/lingxing-customer-insight.git
 ```
 lingxing-customer-insight/
 ├── 客户洞察分析系统.app            # macOS 独立应用（Swift + 内置 Python 运行时 + 内置 wecom-local + WebKit 窗口；由 launcher/mac/build.sh 生成）
-├── dist/                          # 安装包输出目录（macOS dmg / Windows Setup.exe，已 gitignore）
+├── dist/                          # 安装包输出目录（macOS dmg / Windows zip，已 gitignore）
 ├── 客户洞察分析系统.exe            # Windows 启动程序（双击即用，无黑窗；由 launcher/windows/build.bat 编译）
 ├── app/                           # 本地可运行版 MVP（Python 标准库 + 原生 JS）
 ├── launcher/                      # 双端启动程序源码与图标（mac 原生 Swift / win C# / icon）
@@ -382,8 +382,8 @@ lingxing-customer-insight/
 
 - 以后所有更新（新功能 / 修复 / 文档）**必须同时考虑 macOS 与 Windows 两端**；界面、业务、同步逻辑两端共用同一套 Python + 前端代码，改一处两端同时生效。
 - 平台差异只允许出现在：`app/wecom.py`（macOS wecom-local）⇄ `app/wecom_win.py`（Windows wecom-agent）、`launcher/mac/` ⇄ `launcher/windows/`。
-- 涉及启动程序的改动：macOS 修改 `launcher/mac/AppMain.swift` 或 `Info.plist` 后运行 `bash launcher/mac/build.sh` 重新生成 `.app` 与 `dist/*.dmg`（不要直接把 `.app` 里的运行时纳入 Git，生成物已 gitignore）；Windows 修改 `Launcher.cs` 后在 Windows 上运行 `launcher/windows/build.bat` 重新生成 exe，需要给同事的完整安装包时运行 `launcher/windows/build_installer.ps1` 重新生成 `dist\客户洞察分析系统-<版本>-Windows-x64-Setup.exe`；只是改了 `app/` 里的业务代码时，macOS 需要重新 build 安装包、Windows 安装包需要重新运行 `build_installer.ps1` 打包最新 `app/`。
-- 每次发版检查清单：macOS 安装/启动 `.app`（验证权限引导、内置服务、退出）→ Windows 安装/启动 Setup.exe（验证桌面快捷方式、内置运行时、退出、覆盖安装保留数据）→ 再启动；CHANGELOG 写清是否影响双端。
+- 涉及启动程序的改动：macOS 修改 `launcher/mac/AppMain.swift` 或 `Info.plist` 后运行 `bash launcher/mac/build.sh` 重新生成 `.app` 与 `dist/*.dmg`（不要直接把 `.app` 里的运行时纳入 Git，生成物已 gitignore）；Windows 修改 `Launcher.cs` 后在 Windows 上运行 `launcher/windows/build.bat` 重新生成 exe，需要给同事的完整压缩包时运行 `launcher/windows/build_zip.ps1` 重新生成 `dist\客户洞察分析系统-<版本>-Windows-x64.zip`；只是改了 `app/` 里的业务代码时，macOS 需要重新 build 安装包、Windows 压缩包需要重新运行 `build_zip.ps1` 打包最新 `app/`。
+- 每次发版检查清单：macOS 安装/启动 `.app`（验证权限引导、内置服务、退出）→ Windows 解压后启动 `客户洞察分析系统.exe`（验证内置运行时、服务启动、退出、数据写在解压目录 `app\data`）→ 再启动；CHANGELOG 写清是否影响双端。
 
 ---
 
@@ -396,7 +396,7 @@ lingxing-customer-insight/
 - [x] 客户 360 入口补回（侧边栏 + 客户列表/需求卡「查看客户详情 →」）、产品功能需求一键预填飞书需求单、分析客户时自动同步群成员 / KP（v0.12.0，双端）
 - [x] 客户列表分页 / 每页条数 / 列配置；同步与分析进度改为页面内嵌进度条（不遮挡操作，v0.13.0，双端）
 - [x] macOS 一键安装包：独立原生 App（内置 Python 运行时 / 后端 / `wecom-local` / WebKit 窗口）+ DMG + 完全磁盘访问权限引导，安装到 `/Applications` 并迁移数据（v0.16.0，仅 macOS 启动方式变化；Windows 继续使用现有 `.exe`）
-- [x] Windows 一键安装包（内置 Python 3.12 运行时 / 内置 wecom-agent / 桌面快捷方式 / 覆盖安装保留数据，v0.29.3 补全）
+- [x] Windows 免安装压缩包（内置 Python 3.12 运行时 / 内置 wecom-agent / 解压到任意目录即可运行、数据保存在解压目录，v0.29.3 补全）
 - [ ] 飞书需求单：从「复制文案 / 一键预填跳转」升级为「自动提交」
 - [ ] 增强设计中的 P0 功能：我的待办 / 需求闭环 · 群成员异动 · 回复助手 · 交接与周报导出
 - [ ] 竞品雷达 / 情绪与预警独立页面（当前聚合在工作台与客户 360）

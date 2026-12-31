@@ -1,6 +1,6 @@
-# 客户洞察分析系统 · Windows 一键安装包构建脚本
+# 客户洞察分析系统 · Windows 绿色压缩包构建脚本
 # 用法（在 Windows 上，仓库根目录或任意目录）：
-#   powershell -ExecutionPolicy Bypass -File launcher\windows\build_installer.ps1
+#   powershell -ExecutionPolicy Bypass -File launcher\windows\build_zip.ps1
 # 可选参数：
 #   -PipPython "C:\...\python.exe"   用于下载 Python 3.12 Windows wheel 的本机 Python（需带 pip）
 #   -WecomAgentDir "C:\...\wecom-agent"  使用本地已有的 wecom-agent，不联网 clone
@@ -27,8 +27,8 @@ New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
 $Work = Join-Path $OutputDir ('.win-build-' + $Version)
 if (Test-Path -LiteralPath $Work) { Remove-Item -Recurse -Force -LiteralPath $Work }
-New-Item -ItemType Directory -Force -Path $Work | Out-Null
-$Stage = Join-Path $Work 'stage'
+$FolderName = "客户洞察分析系统-$Version-Windows-x64"
+$Stage = Join-Path $Work "package\$FolderName"
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 
 $Csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -50,7 +50,7 @@ $launcherArgs = @(
 )
 & $Csc $launcherArgs
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $LauncherExe)) { throw '编译 Launcher.cs 失败' }
-Write-Output "[1/6] 启动程序已编译"
+Write-Output "[1/5] 启动程序已编译"
 
 # 2) 复制应用代码（排除数据目录与缓存）
 $AppDst = Join-Path $Stage 'app'
@@ -61,7 +61,7 @@ Get-ChildItem -LiteralPath $AppDst -Recurse -Force -Directory -Filter '__pycache
     ForEach-Object { Remove-Item -Recurse -Force -LiteralPath $_.FullName }
 Get-ChildItem -LiteralPath $AppDst -Recurse -Force -File -Include '*.pyc', '*.pyo' |
     ForEach-Object { Remove-Item -Force -LiteralPath $_.FullName }
-Write-Output "[2/6] 应用代码已复制"
+Write-Output "[2/5] 应用代码已复制"
 
 # 3) 内置便携 Python 3.12（Windows x64）
 $RuntimeDir = Join-Path $Stage 'runtime\python'
@@ -111,7 +111,7 @@ Lib\site-packages\win32\lib
 Lib\site-packages\pywin32_system32
 #import site
 '@ | Set-Content -LiteralPath $Pth -Encoding ASCII
-Write-Output "[3/6] 内置 Python 运行时已准备"
+Write-Output "[3/5] 内置 Python 运行时已准备"
 
 # 4) 打包 wecom-agent 到 vendor\wecom-agent（应用会自动识别该目录）
 $VendorDst = Join-Path $Stage 'vendor\wecom-agent'
@@ -132,42 +132,29 @@ Copy-Item -Recurse -LiteralPath $AgentSrc -Destination $VendorDst
 Get-ChildItem -LiteralPath $VendorDst -Force -Directory -Filter '.git' | ForEach-Object {
     Remove-Item -Recurse -Force -LiteralPath $_.FullName
 }
-Write-Output "[4/6] wecom-agent 已内置"
+Write-Output "[4/5] wecom-agent 已内置"
 
-# 5) 写入使用说明并压缩 payload.zip
+# 5) 写入使用说明并压缩绿色包（解压后为单层文件夹，不写系统目录、不需要安装）
 @"
-客户洞察分析系统 v$Version（Windows 64 位）
+客户洞察分析系统 v$Version（Windows 64 位 · 免安装压缩包）
 
-启动：双击「客户洞察分析系统.exe」或桌面快捷方式。
+本压缩包无需安装：解压到任意目录（例如 D:\客户洞察分析系统），
+双击文件夹里的「客户洞察分析系统.exe」即可启动。
+数据与设置保存在解压目录下的 app\data，不写入 C 盘其他位置；如需移动请整体移动文件夹。
 首次启动如出现 Windows SmartScreen 提示，点击「更多信息」→「仍要运行」。
-数据与设置保存在程序目录下的 app\data（覆盖安装会保留）。
+本机需已安装并登录企业微信桌面端，不要用管理员身份运行本系统。
+
 首次使用建议先在「客户列表」用 Excel 导入客户ID、实施负责人、客户等级、客户地区等信息；
 在「数据接入与设置」配置 API Key 后即可开始 AI 分析。
 "@ | Set-Content -LiteralPath (Join-Path $Stage '使用说明.txt') -Encoding UTF8
 
-$Payload = Join-Path $Work 'payload.zip'
+$ZipOut = Join-Path $OutputDir ("客户洞察分析系统-$Version-Windows-x64.zip")
+if (Test-Path -LiteralPath $ZipOut) { Remove-Item -Force -LiteralPath $ZipOut }
 [System.IO.Compression.ZipFile]::CreateFromDirectory(
-    $Stage, $Payload, [System.IO.Compression.CompressionLevel]::Optimal, $false)
-Write-Output "[5/6] 安装负载已生成 ($([math]::Round((Get-Item -LiteralPath $Payload).Length / 1MB, 1)) MB)"
+    $Stage, $ZipOut, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+if (-not (Test-Path -LiteralPath $ZipOut)) { throw '生成 zip 失败' }
 
-# 6) 编译安装程序（内嵌 payload.zip）
-$SetupExe = Join-Path $OutputDir ("客户洞察分析系统-$Version-Windows-x64-Setup.exe")
-if (Test-Path -LiteralPath $SetupExe) { Remove-Item -Force -LiteralPath $SetupExe }
-$setupArgs = @(
-    '/nologo', '/target:winexe', '/codepage:65001', '/optimize+',
-    '/reference:System.Windows.Forms.dll',
-    '/reference:System.Drawing.dll',
-    '/reference:System.IO.Compression.dll',
-    '/reference:System.IO.Compression.FileSystem.dll',
-    "/win32icon:$Icon",
-    "/resource:$Payload,payload.zip",
-    "/out:$SetupExe",
-    (Join-Path $PSScriptRoot 'Setup.cs')
-)
-& $Csc $setupArgs
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $SetupExe)) { throw '编译 Setup.cs 失败' }
-
-$hash = (Get-FileHash -LiteralPath $SetupExe -Algorithm SHA256).Hash
-Write-Output "[6/6] 安装包已生成：$SetupExe"
-Write-Output "大小：$([math]::Round((Get-Item -LiteralPath $SetupExe).Length / 1MB, 1)) MB"
+$hash = (Get-FileHash -LiteralPath $ZipOut -Algorithm SHA256).Hash
+Write-Output "[5/5] 压缩包已生成：$ZipOut"
+Write-Output "大小：$([math]::Round((Get-Item -LiteralPath $ZipOut).Length / 1MB, 1)) MB"
 Write-Output "SHA256：$hash"

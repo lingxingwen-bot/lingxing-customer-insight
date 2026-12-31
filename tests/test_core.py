@@ -1892,25 +1892,24 @@ class NativeFilePickerGuardCase(unittest.TestCase):
 
 
 class WindowsInstallerGuardCase(unittest.TestCase):
-    """Windows 一键安装包回归守卫：内置运行时、wecom-agent、覆盖安装不删数据。"""
+    """Windows 免安装压缩包回归守卫：内置运行时、wecom-agent、不写系统目录（数据在解压目录 app\\data）。"""
 
-    def test_windows_installer_sources(self):
+    def test_windows_zip_package_sources(self):
         win_dir = os.path.join(ROOT, "launcher", "windows")
         launcher = open(os.path.join(win_dir, "Launcher.cs"), encoding="utf-8").read()
         self.assertIn(r"runtime\\python\\python.exe", launcher)
         self.assertIn(r'psi.EnvironmentVariables["PATH"]', launcher)
-        setup = open(os.path.join(win_dir, "Setup.cs"), encoding="utf-8").read()
-        self.assertIn('payload.zip', setup)
-        self.assertIn('LingxingCustomerInsight', setup)
-        self.assertIn('entry.ExtractToFile(dest, true)', setup)
-        self.assertIn('HealthOk()', setup)
-        script = open(os.path.join(win_dir, "build_installer.ps1"), encoding="utf-8").read()
-        self.assertIn('客户洞察分析系统-$Version-Windows-x64-Setup.exe', script)
+        script = open(os.path.join(win_dir, "build_zip.ps1"), encoding="utf-8").read()
+        self.assertIn('客户洞察分析系统-$Version-Windows-x64.zip', script)
         self.assertIn('python-3.12.10-embed-amd64.zip', script)
         self.assertIn('pycryptodome', script)
         self.assertIn('pywin32', script)
         self.assertIn(r"vendor\wecom-agent", script)
         self.assertIn('python312._pth', script)
+        self.assertIn('CreateFromDirectory', script)
+        self.assertIn('免安装压缩包', script)
+        self.assertFalse(os.path.exists(os.path.join(win_dir, "Setup.cs")))
+        self.assertFalse(os.path.exists(os.path.join(win_dir, "build_installer.ps1")))
 
     def test_macos_repair_command_script(self):
         path = os.path.join(ROOT, "launcher", "mac", "一键修复并打开.command")
