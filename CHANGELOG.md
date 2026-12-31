@@ -1,3 +1,17 @@
+## v0.29.7（2027-01-01）
+
+### macOS 同步提速：长时段每群单次读取整群，不再逐页重复 attach
+- **根因**：`wecom-local` 每次调用都要通过 LLDB attach 企业微信进程，固定开销约 2.4~2.7 秒；原实现按 100 条/页逐页拉取，单群 4509 条消息需要 46 次调用（约 110 秒），180 天全量同步时活跃群翻页调用次数接近群数的两倍。
+- **优化**：
+  - `app/sync.py` 的 `fetch_messages`：当数据源支持 `FULL_HISTORY_ONCE` 且时间窗为近 7 天及以上（`since <= now - 2 天`）时，调用一次 `wecom.history(conv_id, limit=0, offset=0)`（`wecom-local history -n 0` 返回该群全部本地可见消息），在本地按 `since` 过滤；今日等短时间窗仍按页拉取最新窗口，避免传输整群历史。
+  - `app/wecom.py`：`PAGE_SIZE` 100 → 500（短时段减少翻页调用次数），新增 `FULL_HISTORY_ONCE = True`；Windows 分支显式设为 `False`，Windows 端的 `sync-batch` 批量同步链路保持不变。
+  - 界面同步范围提示、帮助文档与 README 同步更新说明。
+- **验证**：
+  - 实测 `wecom-local history <群> -n 0` 返回 4509 条与本地库该群总数完全一致，耗时 2.69 秒（原 `-n 100` 需 46 次 × 约 2.4 秒 ≈ 110 秒）。
+  - 当前本地 135 个有消息群的原翻页调用数 254 次（约 1.88 次/群）→ 新逻辑 135 次（1 次/群），调用次数下降约 47%；180 天首次全量预计从约 35~50 分钟降到约 20~30 分钟（约 485 个活跃群 × 约 2.5~2.7 秒 + 扫描/入库）。
+  - macOS 新增 `MacFetchMessagesCase` 4 项测试（长时段单次调用并过滤 since、max_pages 上限、短时段 500 条翻页、Windows 关闭能力旗标不触发单次全量），共 65 项单元测试全部通过。
+- **版本**：0.29.7；macOS 重新构建 `.app` / `dist/客户洞察分析系统-0.29.7-macOS-arm64.dmg`（23 MB，SHA256 `df8f1876c9339ef29c6655e4d117b9110dbabcb77ad8c5a1fe03abfea40d9a27`，ad-hoc 签名校验通过）；Windows 同步重打免安装 zip（20.7 MB，SHA256 `561ff9efb5767eb14af4442dd20cd6cc45600c03295ecb720c12f7ed54d27e8c`），Windows 端 65 项单元测试全部通过。
+
 ## v0.29.6（2027-01-01）
 
 ### Windows 同步大幅提速：批量读取，不再逐群重复取密钥 / 解密整库

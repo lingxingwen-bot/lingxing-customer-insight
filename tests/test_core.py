@@ -1355,6 +1355,82 @@ class SyncFailureCase(unittest.TestCase):
         self.assertIn("全部 2 个群同步失败", str(ctx.exception))
 
 
+class MacFetchMessagesCase(unittest.TestCase):
+    """macOS 拉取优化：长时段单次 history -n 0，短时段按 500 条翻页。"""
+
+    @staticmethod
+    def _msg(mid, ts):
+        return {"message_id": mid, "send_time": ts, "display_text": "m%d" % mid, "sender_display": "甲"}
+
+    def test_long_window_uses_single_call_and_filters_since(self):
+        now = db.now()
+        since = now - 180 * 86400
+        all_msgs = [self._msg(i, now - (1200 - i) * 3600) for i in range(1, 1201)]
+        # 最早 10 条早于时间窗；验证单次返回整群后再按 since 过滤
+        for i in range(10):
+            all_msgs[i]["send_time"] = since - 3600
+        calls = []
+
+        def fake_history(cid, limit=100, offset=0):
+            calls.append((cid, limit, offset))
+            return {"messages": all_msgs}
+
+        with mock.patch.object(wecom, "FULL_HISTORY_ONCE", True, create=True), \
+             mock.patch.object(wecom, "PAGE_SIZE", 500, create=True), \
+             mock.patch.object(sync.wecom, "history", side_effect=fake_history):
+            out = sync.fetch_messages("conv_big", since)
+        self.assertEqual(calls, [("conv_big", 0, 0)])
+        self.assertEqual(len(out), 1190)
+        self.assertTrue(all(int(m["send_time"]) >= since for m in out))
+
+    def test_long_window_respects_max_pages_cap(self):
+        now = db.now()
+        since = now - 30 * 86400
+        all_msgs = [self._msg(i, now - (600 - i)) for i in range(1, 601)]
+        with mock.patch.object(wecom, "FULL_HISTORY_ONCE", True, create=True), \
+             mock.patch.object(wecom, "PAGE_SIZE", 500, create=True), \
+             mock.patch.object(sync.wecom, "history", return_value={"messages": all_msgs}):
+            out = sync.fetch_messages("conv_cap", since, max_pages=1)
+        self.assertEqual(len(out), 500)
+        self.assertEqual(out[0]["message_id"], 101)
+        self.assertEqual(out[-1]["message_id"], 600)
+
+    def test_short_window_still_paginates_with_500(self):
+        now = db.now()
+        since = now - 3600
+        page1 = [self._msg(10000 + i, now - 10) for i in range(500)]
+        page2 = [self._msg(9000, now - 20), self._msg(8999, since - 100)]
+        calls = []
+
+        def fake_history(cid, limit=100, offset=0):
+            calls.append((cid, limit, offset))
+            return {"messages": page1 if offset == 0 else page2}
+
+        with mock.patch.object(wecom, "FULL_HISTORY_ONCE", True, create=True), \
+             mock.patch.object(wecom, "PAGE_SIZE", 500, create=True), \
+             mock.patch.object(sync.wecom, "history", side_effect=fake_history):
+            out = sync.fetch_messages("conv_today", since)
+        self.assertEqual(calls, [("conv_today", 500, 0), ("conv_today", 500, 500)])
+        self.assertEqual(len(out), 501)
+        self.assertTrue(all(int(m["send_time"]) >= since for m in out))
+
+    def test_long_window_no_single_call_when_capability_off(self):
+        now = db.now()
+        since = now - 180 * 86400
+        calls = []
+
+        def fake_history(cid, limit=100, offset=0):
+            calls.append((limit, offset))
+            return {"messages": []}
+
+        with mock.patch.object(wecom, "FULL_HISTORY_ONCE", False, create=True), \
+             mock.patch.object(sync.wecom, "history", side_effect=fake_history):
+            out = sync.fetch_messages("conv_win", since)
+        self.assertEqual(out, [])
+        self.assertEqual(calls[0][1], 0)
+        self.assertNotEqual(calls[0][0], 0)
+
+
 class SyncBatchCase(unittest.TestCase):
     """Windows 批量同步：多个群合并为一次 fetch_histories 调用，共用一次取密钥/解密。"""
 

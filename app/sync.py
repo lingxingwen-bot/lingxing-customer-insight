@@ -94,8 +94,20 @@ def fetch_messages(conv_id, since, max_pages=None):
 
     max_pages=None 表示不设页数上限：一直翻到超出时间窗 / 没有更早消息为止
     （拉「全部历史」或自定义长时段时要用到）；仍保留 2000 页安全帽 + 翻页无进展保护。
+
+    macOS 优化：wecom-local 每次调用都要重新 attach LLDB，固定开销约 2~3 秒。
+    `history -n 0` 可一次返回该群全部本地可见消息，因此 7 天及更长的时间窗直接单次拉取后
+    在本地按 since 过滤（180 天 / 全部历史不再每 100/500 条重复 attach）；今日等短时间窗
+    仍按页拉取最新窗口，避免不必要地传输整群历史。
     """
     page = getattr(wecom, "PAGE_SIZE", 100)
+    if getattr(wecom, "FULL_HISTORY_ONCE", False) and (since <= 0 or since <= db.now() - 2 * 86400):
+        d = wecom.history(conv_id, limit=0, offset=0)
+        msgs = d.get("messages") or []
+        out = [m for m in msgs if int(m.get("send_time") or 0) >= since]
+        if max_pages:
+            out = out[-(int(max_pages) * page):]
+        return out
     cap = (max_pages or 2000) * page
     batch = []
     offset = 0

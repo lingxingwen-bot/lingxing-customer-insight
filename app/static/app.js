@@ -570,9 +570,9 @@ function syncRangeLabel(scope, days) {
   return isNaN(n) ? scope : `近 ${n} 天`;
 }
 function syncTip(scope) {
-  if (scope === 'all') return '会逐群<b>翻页拉取每个群的全部历史聊天记录</b>（不再受页数 / 7 天上限限制）。群多、消息多时耗时较长，进度条在页面顶部实时显示，期间可继续使用其它页面。';
+  if (scope === 'all') return '会逐群<b>读取每个群的全部本地历史聊天记录</b>（macOS 单次读取整群、Windows 批量读取，不再受页数 / 7 天上限限制）。群多、消息多时耗时较长，进度条在页面顶部实时显示，期间可继续使用其它页面。';
   if (scope === 'custom') return '按<b>自定义天数</b>拉取，例如填 60 即拉取近 60 天；已同步且无新消息的群会自动跳过（增量同步）。';
-  return '只拉取所选时间窗内的消息；<b>已同步且无新消息的群会自动跳过</b>（增量同步），只有新消息的群才会逐页拉取。';
+  return '只拉取所选时间窗内的消息；<b>已同步且无新消息的群会自动跳过</b>（增量同步），只有新消息的群才会拉取（macOS 长时段单次读取整群）。';
 }
 function syncModalHtml() {
   const s = SYNC_SEL;
@@ -697,7 +697,7 @@ function vDashboard() {
       <p class="sub" style="margin:0 0 18px;color:var(--ink2);font-size:13px">系统会自动扫描你企业微信里的「领星」客户群，按群名里的客户 ID 识别公司名称并合并同一客户的多个群（财务群 / 供应链群等），无需手工建客户。</p>
       <div class="steps-num">
         <div class="step-row"><div class="no">1</div><div><b>企业微信数据源（${srcName}）</b><span>${w.ok ? '已就绪：检测到本机企业微信进程 ✅' : '未就绪：请先打开企业微信桌面端并确认已安装 ' + srcName + '（' + esc(w.text || '') + '）'}</span></div></div>
-        <div class="step-row"><div class="no">2</div><div><b>扫描企微群并同步聊天记录</b><span>先点「仅扫描群名」秒级生成客户列表；再按需拉取群消息——支持今日 / 近 7 天 / 近 30 天 / 近 90 天 / <b>全部历史</b> / <b>自定义天数</b>（${isWin ? 'Windows 走 wecom-agent，每次调用会重新取密钥较慢' : 'wecom-local 需串行调用，每个群约 2~3 秒'}；已同步且无新消息的群会自动跳过，只有新消息的群才会重新拉取）。</span>
+        <div class="step-row"><div class="no">2</div><div><b>扫描企微群并同步聊天记录</b><span>先点「仅扫描群名」秒级生成客户列表；再按需拉取群消息——支持今日 / 近 7 天 / 近 30 天 / 近 90 天 / <b>全部历史</b> / <b>自定义天数</b>（${isWin ? 'Windows 走 wecom-agent，批量读取多个群；每次批量调用会重新取密钥' : 'wecom-local 需串行调用，每个群约 2~3 秒（长时段单次读取整群，不再逐页翻取）'}；已同步且无新消息的群会自动跳过，只有新消息的群才会重新拉取）。</span>
           <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm primary" onclick="startSync('scan')">⟳ 仅扫描群名</button><button class="btn sm" onclick="startSync('today')">⟳ 同步今日聊天记录</button><button class="btn sm" onclick="startSync('today', true)">⟳ 同步今日并分析</button><button class="btn sm" onclick="openSyncModal('custom')">⏱ 自定义拉取范围</button></div></div></div>
         <div class="step-row"><div class="no">3</div><div><b>配置模型 API 并开始分析</b><span>${m.configured ? '模型已配置：' + esc(m.provider_name + ' · ' + m.model) + ' ✅' : '尚未配置模型：到「数据接入与设置」里填豆包 / DeepSeek / OpenAI / 通义千问的 API Key，或先用「演示模型」体验。'}</span>
           <div style="margin-top:8px"><a class="btn sm" href="#/settings">前往数据接入与设置 →</a></div></div></div>

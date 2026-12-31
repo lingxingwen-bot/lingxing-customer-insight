@@ -14,7 +14,8 @@ import time
 
 WECOM_BIN = os.environ.get("WECOM_BIN") or shutil.which("wecom-local") or os.path.expanduser("~/.local/bin/wecom-local")
 _LOCK = threading.Lock()
-PAGE_SIZE = 100           # 单次拉取条数（Windows 的 wecom-agent 会覆盖成更大的值）
+PAGE_SIZE = 500           # 单次拉取条数（减少短时段同步的翻页次数；Windows 分支会用 wecom_win.PAGE_SIZE 覆盖）
+FULL_HISTORY_ONCE = True  # macOS wecom-local 支持 `-n 0` 一次返回整群全部消息（长时段单次拉取；Windows 分支关闭）
 
 
 class WecomError(RuntimeError):
@@ -160,3 +161,4 @@ if sys.platform == "win32":
     test_connection = _win.test_connection
     PAGE_SIZE = _win.PAGE_SIZE
     BATCH_MAX_CONVS = _win.BATCH_MAX_CONVS
+    FULL_HISTORY_ONCE = False

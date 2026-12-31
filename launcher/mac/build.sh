@@ -4,13 +4,13 @@
 # - 内置 Python 运行时（python-build-standalone，纯标准库，不需要用户装 Python）
 # - 内置后端源码、静态页面和 wecom-local 可执行文件
 # - 数据目录由 App 自动使用 ~/Library/Application Support/LingxingCustomerInsight/data
-# - 产出：仓库根目录 客户洞察分析系统.app + dist/客户洞察分析系统-0.29.6-macOS-arm64.dmg
+# - 产出：仓库根目录 客户洞察分析系统.app + dist/客户洞察分析系统-0.29.7-macOS-arm64.dmg
 set -euo pipefail
 cd "$(dirname "$0")"
 
 ROOT="$(cd ../.. && pwd)"
 APP="${APP_OUT:-$ROOT/客户洞察分析系统.app}"
-VERSION="0.29.6"
+VERSION="0.29.7"
 PY_VERSION="3.12.16"
 PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-${PY_VERSION}%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz"
 CACHE="${HOME}/Library/Caches/LingxingCustomerInsightBuild"
