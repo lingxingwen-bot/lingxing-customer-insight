@@ -3793,7 +3793,7 @@ function helpModalHtml() {
             <li><b>客户地图上没有某个客户：</b>检查客户 360 是否填写了「详细地址」或「地区」；若地址是英文或小地名暂时识别不了，可配置高德 Web 服务 Key 后点「精准解析地址」。地图底图需要联网（高德瓦片）。</li>
           </ul>
         </div>
-        <div class="help-sign">—— 黄嘉俊</div>
+        <div class="help-sign">—— 领星小文</div>
       </div>
       <div class="help-foot">
         <button class="btn" onclick="helpNavigate('#/customers', true)">去客户列表导入</button>

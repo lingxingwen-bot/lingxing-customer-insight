@@ -9,9 +9,9 @@
   <key>CFBundleIdentifier</key>
   <string>com.lingxing.customer-insight</string>
   <key>CFBundleVersion</key>
-  <string>0.29.2</string>
+  <string>0.29.3</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.29.2</string>
+  <string>0.29.3</string>
   <key>CFBundleExecutable</key>
   <string>CustomerInsight</string>
   <key>CFBundleIconFile</key>

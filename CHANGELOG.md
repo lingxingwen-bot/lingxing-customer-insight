@@ -1,3 +1,12 @@
+## v0.29.3（2027-01-01）
+
+### 修复 / 调整
+- **帮助文档落款署名**：使用帮助弹窗末尾右下角署名由「—— 黄嘉俊」调整为「—— 领星小文」（`app/static/app.js` `helpModalHtml()`），回归测试同步更新。
+- 版本号：`APP_VERSION` / macOS `Info.plist` / `AppMain.swift` / `build.sh` → 0.29.3（macOS 静态资源改动，重建 `.app` 与 dmg；Windows `.exe` 未改无需重编）。
+
+### 测试
+- `tests/test_core.py` 42 项全部通过（含帮助文档落款守卫）；macOS 与 Windows 共用代码同步验证通过。
+
 ## v0.29.2（2027-01-01）
 
 ### 新增 / 改进

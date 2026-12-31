@@ -1873,12 +1873,12 @@ class NativeFilePickerGuardCase(unittest.TestCase):
     def test_help_document_signature_at_end(self):
         js = open(os.path.join(APP, "static", "app.js"), encoding="utf-8").read()
         css = open(os.path.join(APP, "static", "style.css"), encoding="utf-8").read()
-        self.assertIn('class="help-sign">—— 黄嘉俊</div>', js)
+        self.assertIn('class="help-sign">—— 领星小文</div>', js)
         self.assertIn(".help-sign{", css)
         h = js.index("function helpModalHtml()")
         end = js.index("function openHelp()", h)
         body = js[h:end]
-        self.assertLess(body.index('class="help-sign">—— 黄嘉俊</div>'), body.index('class="help-foot"'))
+        self.assertLess(body.index('class="help-sign">—— 领星小文</div>'), body.index('class="help-foot"'))
 
     def test_import_modal_uses_explicit_picker_button_and_input(self):
         js = open(os.path.join(APP, "static", "app.js"), encoding="utf-8").read()

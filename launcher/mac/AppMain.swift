@@ -3,7 +3,7 @@ import WebKit
 
 let APP_TITLE = "客户洞察分析系统"
 let APP_BUNDLE_ID = "com.lingxing.customer-insight"
-let APP_VERSION = "0.29.2"
+let APP_VERSION = "0.29.3"
 let APP_PORT = 8766
 let FDA_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
 

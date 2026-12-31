@@ -36,7 +36,7 @@ import wecom  # noqa: E402
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TZ = datetime.timezone(datetime.timedelta(hours=8))
 APP_NAME = "customer-insight"
-APP_VERSION = "0.29.2"
+APP_VERSION = "0.29.3"
 
 _DOCTOR_CACHE = {"at": 0, "val": None}
 _DOCTOR_LOCK = threading.Lock()

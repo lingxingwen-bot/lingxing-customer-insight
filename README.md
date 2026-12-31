@@ -9,7 +9,7 @@
 
 ---
 
-## 本地运行版（MVP · v0.29.2，可直接使用）
+## 本地运行版（MVP · v0.29.3，可直接使用）
 
 > macOS 走 wecom-local + 独立 `.app`；**Windows 走 wecom-agent，见后面的「Windows 版」章节**。
 
@@ -82,13 +82,13 @@
 - **最近活跃时间列**：列定义中新增「最近活跃时间」（列设置在客户之后第二个位置），默认显示精确时间（当年 `MM-DD HH:MM`，跨年 `YYYY-MM-DD HH:MM`），鼠标悬停显示完整日期时间与相对时间；无聊天记录显示「从未聊天」。该列支持列设置显隐、列宽拖拽 / 持久化与升降序排序，默认列宽 122px。
 - 导出 CSV 最后一列更名为「最近活跃时间」，未指定排序时同样按默认最近活跃时间从新到旧导出。
 
-### 群内工单识别看板（v0.29.2）
+### 群内工单识别看板（v0.29.3）
 
 - **群内 Bug 与工单识别**：分析聊天记录时，从客户反馈的报错 / 故障原话中识别 Bug 问题与严重程度（高 / 中 / 低），并在同一服务群、客户反馈后 14 天内查找领星客服 / 实施是否回复已提工单（「这边帮您提个工单」「已创建工单」「工单号 TKxxxx」等）；客户自己的「帮我提个工单」、问句或未确认提单不算。只把**已确认提工单**的 Bug 纳入看板；后续每次分析会继续扫描同一群聊，在提单后 60 天内识别客服 / 研发 / 产品反馈的处理结果（「工单已反馈」「研发确认是 bug，下个版本修复」等），自动更新处理结果、回复人、回复时间与原话，不重复建单，已有结果不会被空结果覆盖。规则为主、AI 兜底（AI 证据必须能回溯到真实我司消息）。
 - **超时未反馈标识**：待反馈工单中，高严重度等待 ≥ 7 天、中严重度等待 ≥ 14 天标记「⚠ 超时未反馈」，并显示已等待天数与判定阈值；已反馈不算超时。看板默认先按严重程度 高 → 中 → 低 排序，同级内超时优先，再按提单时间从新到旧。
 - **群内工单识别看板**（左侧导航「群内工单识别」，独立看板）：KPI（工单总数 / 涉及客户、高 / 中 / 低分布、待反馈 / 已反馈结果、超时未反馈及高 / 中数量）；按提出日期柱状图（始终展示全部有工单日期，点击柱子只看当天）；提出时间（全部 / 今天 / 昨天 / 近 3 天 / 近 7 / 30 / 90 天 / 自定义）；严重程度多选、处理结果分段（全部 / 待反馈 / 已反馈结果）、仅超时未反馈开关；客户筛选支持客户ID / 名称 / Bug 关键词 / 工单号搜索，以及客户等级 / 实施状态 / 实施负责人 / 地区多选；所有筛选旁均有独立重置与全局「重置筛选」。卡片展示严重度、处理结果或超时标识、工单号、客户信息、Bug 标题详情、客户反馈原话、已提工单证据与处理结果，并可点「💬 查看客户原话」「查看客服回复 →」「查看结果回复 →」跳转客户 360 会话纪要定位原话。
 - **数据表**：`ticket` 表（`app/db.py`），`app/analyze.py` 提示词与 `SCHEMA_HINT` 新增群内 Bug 与工单输出，`GET /api/tickets` 提供筛选、统计、按日趋势与超时判定。
-- 版本号：`APP_VERSION` / macOS `Info.plist` / `AppMain.swift` / `build.sh` → 0.29.2（macOS 启动器版本号更新，需重建 `.app` 与 dmg；Windows 共用 `app/` 代码同步生效，`.exe` 未改无需重编）。
+- 版本号：`APP_VERSION` / macOS `Info.plist` / `AppMain.swift` / `build.sh` → 0.29.3（macOS 启动器版本号更新，需重建 `.app` 与 dmg；Windows 共用 `app/` 代码同步生效，`.exe` 未改无需重编）。
 
 ### 产品功能需求 · 客服提单识别与客户筛选（v0.28.0）
 
@@ -113,7 +113,7 @@ git clone https://github.com/lingxingwen-bot/lingxing-customer-insight.git
 
 | 系统 | 启动方式 | 说明 |
 | --- | --- | --- |
-| **macOS** | 安装包 `dist/客户洞察分析系统-0.29.2-macOS-arm64.dmg` → 拖入「应用程序」→ 双击 | 独立原生 App（Swift + 内置 WKWebView 窗口），已内置 Python 3.12 运行时、后端、界面与 `wecom-local`，不依赖项目目录 / 终端 / 外部浏览器；首次启动需按窗口引导开启「完全磁盘访问权限」；数据保存在 `~/Library/Application Support/LingxingCustomerInsight/data` |
+| **macOS** | 安装包 `dist/客户洞察分析系统-0.29.3-macOS-arm64.dmg` → 拖入「应用程序」→ 双击 | 独立原生 App（Swift + 内置 WKWebView 窗口），已内置 Python 3.12 运行时、后端、界面与 `wecom-local`，不依赖项目目录 / 终端 / 外部浏览器；首次启动需按窗口引导开启「完全磁盘访问权限」；数据保存在 `~/Library/Application Support/LingxingCustomerInsight/data` |
 | **Windows** | `客户洞察分析系统.exe` | 自动找 python（注册表 / 常见安装目录 / PATH，自动跳过微软商店占位别名）→ 后台启动服务（无黑窗）→ 用 Edge / Chrome 应用窗口打开；需要本机已装 Python 3.9+ |
 | 两端通用 | 页面左下角「⏻ 退出系统」 | 关闭本地服务并退出；下次使用重新双击启动程序即可 |
 
@@ -121,7 +121,7 @@ macOS 端行为：App 启动时先检查端口 `8766` 上是否已有本版本�
 
 Windows 端行为保持不变：探测 `http://127.0.0.1:8765/api/health` → 已在运行就直接开窗口；没运行就后台启动 `app/server.py` 并等它就绪 → 用 Edge / Chrome 应用窗口打开；日志在 `app/data/launcher.log`。
 
-- macOS 构建与安装（开发用）：`bash launcher/mac/build.sh` 生成根目录 `客户洞察分析系统.app` 和 `dist/客户洞察分析系统-0.29.2-macOS-arm64.dmg`；`bash launcher/mac/install.sh` 构建并安装到 `/Applications`，首次安装自动把当前仓库 `app/data` 的数据库和模型配置迁移到应用支持目录。
+- macOS 构建与安装（开发用）：`bash launcher/mac/build.sh` 生成根目录 `客户洞察分析系统.app` 和 `dist/客户洞察分析系统-0.29.3-macOS-arm64.dmg`；`bash launcher/mac/install.sh` 构建并安装到 `/Applications`，首次安装自动把当前仓库 `app/data` 的数据库和模型配置迁移到应用支持目录。
 - 签名说明：当前构建使用 ad-hoc 签名（无 Apple 开发者证书）。个人自用可直接运行；每次重新构建 App 后若系统再次询问，需要在「完全磁盘访问权限」里重新勾选/添加一次。若要分发给同事安装，建议后续配置 Developer ID 签名与公证（不能走 Mac App Store 沙盒）。
 - 进阶 / 调试仍可用命令行：`python3 app/server.py`（macOS 也可 `./start.sh`；Windows 的 `start.bat` 保留作控制台方式）。Windows 端口 / Python 路径可用环境变量覆盖：`CI_PORT`、`CI_PYTHON`、`CI_NO_BROWSER=1`。
 - 回归测试：`python3 -m unittest discover -s tests -v`（不依赖网络 / 企微 / API Key，覆盖同步失败处理、聊天分页、CSV 导入、设置与安全边界等）。
