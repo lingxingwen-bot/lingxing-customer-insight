@@ -85,6 +85,13 @@ namespace CustomerInsightLauncher
                         psi.EnvironmentVariables["CI_LOG_FILE"] = LogFile;
                         psi.EnvironmentVariables["PYTHONUTF8"] = "1";
                         psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+                        // 安装包内置 Python 时，把 runtime\python 放到 PATH 最前面，供 wecom-agent 调用 python 使用
+                        string bundledPyDir = Path.Combine(Root, "runtime\\python");
+                        if (Directory.Exists(bundledPyDir))
+                        {
+                            string oldPath = Environment.GetEnvironmentVariable("PATH") ?? "";
+                            psi.EnvironmentVariables["PATH"] = bundledPyDir + ";" + oldPath;
+                        }
                         try { Process.Start(psi); }
                         catch (Exception ex)
                         {
@@ -228,6 +235,10 @@ namespace CustomerInsightLauncher
             List<PyCmd> cands = new List<PyCmd>();
             string envPy = Environment.GetEnvironmentVariable("CI_PYTHON");
             if (!string.IsNullOrEmpty(envPy)) cands.Add(new PyCmd { Exe = envPy, Pre = "" });
+
+            // 0) 安装包内置的便携 Python（runtime\python）
+            string bundledPython = Path.Combine(Root, "runtime\\python\\python.exe");
+            if (File.Exists(bundledPython)) cands.Add(new PyCmd { Exe = bundledPython, Pre = "" });
 
             // 1) python.org 安装的 Python（注册表）
             string[] regPaths = new string[] { "SOFTWARE\\Python\\PythonCore", "SOFTWARE\\WOW6432Node\\Python\\PythonCore" };

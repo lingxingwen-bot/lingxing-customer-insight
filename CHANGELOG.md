@@ -2,10 +2,20 @@
 
 ### 修复 / 调整
 - **帮助文档落款署名**：使用帮助弹窗末尾右下角署名由「—— 黄嘉俊」调整为「—— 领星小文」（`app/static/app.js` `helpModalHtml()`），回归测试同步更新。
-- 版本号：`APP_VERSION` / macOS `Info.plist` / `AppMain.swift` / `build.sh` → 0.29.3（macOS 静态资源改动，重建 `.app` 与 dmg；Windows `.exe` 未改无需重编）。
+- 版本号：`APP_VERSION` / macOS `Info.plist` / `AppMain.swift` / `build.sh` → 0.29.3（macOS 静态资源改动，重建 `.app` 与 dmg；Windows `.exe` 已随一键安装包重新编译以适配内置运行时）。
+
+### Windows 安装包
+- 新增 Windows x64 一键安装包构建（`launcher/windows/Setup.cs` + `build_installer.ps1`）：内嵌 Python 3.12.10 便携运行时、`pycryptodome` / `pywin32`、应用代码与 `wecom-agent`（`vendor\wecom-agent`），输出 `dist/客户洞察分析系统-0.29.3-Windows-x64-Setup.exe`（约 20.8 MB）。
+- 安装到 `%LOCALAPPDATA%\Programs\LingxingCustomerInsight`，创建桌面 / 开始菜单快捷方式；覆盖安装保留 `app\data`，检测到系统运行中时提示先退出。
+- `Launcher.cs` 优先使用安装包内置 `runtime\python\python.exe`，并将 `runtime\python` 前置到 PATH，供 wecom-agent 的 `python` 调用使用。
+- Windows 实测：静默安装/覆盖安装保留数据/运行中阻止安装/启动器拉起服务（`/api/health` 返回 0.29.3）/内置 Python 依赖与 wecom-agent 识别均通过。
+
+### macOS 分发辅助
+- 新增 `launcher/mac/一键修复并打开.command`（同步输出到 `dist/一键修复并打开客户洞察分析系统.command`）：ad-hoc 分发时供同事一键清除 `com.apple.quarantine`、校验签名（失败则本机重新 ad-hoc 签名）并打开 App；已用临时 App 副本验证清除隔离属性与签名失效自动重签两条路径。
+- README 顶部新增「下载安装（给同事的版本选择指引）」：明确 macOS 下载 DMG + `.command` 两个文件、Windows 只下载 `Setup.exe` 一个文件；GitHub Release 下载列表仅保留这 3 个最终文件。
 
 ### 测试
-- `tests/test_core.py` 42 项全部通过（含帮助文档落款守卫）；macOS 与 Windows 共用代码同步验证通过。
+- `tests/test_core.py` 新增 Windows 安装包守卫与 macOS 修复脚本测试（44 项全部通过）；macOS 与 Windows 共用代码同步验证通过。
 
 ## v0.29.2（2027-01-01）
 
